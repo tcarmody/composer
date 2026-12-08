@@ -11,6 +11,7 @@ The checker is the `batchstyle` library from the vendor/style submodule (see its
   the writer to make by hand rather than written badly.
 - **Keys and choices from Composer's Settings.** The Anthropic and Gemini keys come from the
   secret store, read on every call, so a key changed in Settings applies to the next check.
+  The checker's Claude calls carry Composer's `ANTHROPIC_WORKSPACE_ID`, as Composer's own do.
   `STYLE_PLAN` chooses the default models (see `batchstyle.llm.plans`).
 - **One check per draft, held in memory.** A check is the checker's analysis plus the Markdown
   it read. The reading passes run in the background, so a check returns as soon as the
@@ -59,6 +60,8 @@ def _style_config() -> dict:
     # set in the environment.
     return {
         "api_key": secret_store.get("anthropic") or None,
+        # The same workspace Composer's own Claude calls name (services/llm.py)
+        "anthropic_workspace_id": config.ANTHROPIC_WORKSPACE_ID or None,
         "gemini_api_key": secret_store.get("gemini") or None,
         "plan": config.STYLE_PLAN or None,
     }

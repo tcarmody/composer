@@ -194,3 +194,16 @@ def test_the_key_set_in_settings_reaches_the_checker(client):
     assert client.put("/v1/settings/llm-keys", json={"gemini": "g-test"}).status_code == 200
     plans = {p["id"]: p for p in client.get("/style/plans").json()["plans"]}
     assert plans["gemini:gemini-4-carbon"]["available"] is True
+
+
+def test_the_checker_names_composers_anthropic_workspace(client, monkeypatch):
+    from backend.config import config
+    from batchstyle import llm
+
+    monkeypatch.setattr(config, "ANTHROPIC_WORKSPACE_ID", "wrkspc_composer")
+    client.put("/v1/settings/llm-keys", json={"anthropic": "sk-ant-test"})
+    style._configure()
+    cfg = llm.load_config()
+    assert cfg["anthropic_workspace_id"] == "wrkspc_composer"
+    sdk = llm._anthropic(cfg)
+    assert sdk.default_headers["anthropic-workspace-id"] == "wrkspc_composer"
