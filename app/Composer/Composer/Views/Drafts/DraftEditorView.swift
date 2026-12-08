@@ -92,6 +92,15 @@ struct DraftEditorView: View {
                 .accessibilityLabel("Fact-check")
             }
             ToolbarItem(placement: .primaryAction) {
+                Button {
+                    model.startStyleCheck()
+                } label: {
+                    Label("Style", systemImage: "textformat.abc")
+                }
+                .help("Check the draft against The Batch's style guide")
+                .accessibilityLabel("Check style")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Markdown (.md)…") { exportMarkdown(draft: draft) }
                     Button("HTML (.html)…") { exportHTML(draft: draft) }
@@ -130,6 +139,7 @@ struct DraftEditorView: View {
         return ToolsAction(
             runAssist: { action in runAssist(action) },
             runFactCheck: { scope in runFactCheck(useSelection: scope == .selection) },
+            runStyleCheck: { model.startStyleCheck() },
             hasSelection: hasSelection
         )
     }
@@ -188,6 +198,10 @@ struct DraftEditorView: View {
                     onApplyCorrection: applyCorrection
                 )
             }
+            if !model.isStyleIdle {
+                Divider()
+                StylePanel(model: model, onLocate: locateStylePassage)
+            }
         }
         .navigationSubtitle(isCompact ? "" : (model.isDirty ? "Unsaved changes" : ""))
     }
@@ -215,6 +229,31 @@ struct DraftEditorView: View {
         guard let tv = commands.store.textView else { return }
         let haystack = tv.string as NSString
         let found = haystack.range(of: claim)
+        guard found.location != NSNotFound else {
+            NSSound.beep()
+            return
+        }
+        tv.window?.makeFirstResponder(tv)
+        tv.setSelectedRange(found)
+        tv.scrollRangeToVisible(found)
+    }
+
+    /// Find a style passage in the editor. The checker quotes the plain copy it read, where a
+    /// link is written [label](address) and a list item starts "• "; the editor shows neither, so
+    /// those are taken out before looking. A long passage that isn't found whole is looked for
+    /// by its first line.
+    private func locateStylePassage(_ passage: String) {
+        var plain = passage.replacingOccurrences(
+            of: #"\[([^\]\n]+)\]\((https?://[^)\s]+)\)"#, with: "$1", options: .regularExpression)
+        plain = plain.replacingOccurrences(
+            of: #"(?m)^\u2022 "#, with: "", options: .regularExpression)
+        plain = plain.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let tv = commands.store.textView else { return }
+        let haystack = tv.string as NSString
+        var found = haystack.range(of: plain)
+        if found.location == NSNotFound, let first = plain.split(separator: "\n").first {
+            found = haystack.range(of: String(first.prefix(80)))
+        }
         guard found.location != NSNotFound else {
             NSSound.beep()
             return
@@ -335,6 +374,9 @@ struct DraftEditorView: View {
                     Button("Fact-check selection") { runFactCheck(useSelection: true) }
                         .disabled(!hasSelection)
                     Button("Fact-check entire draft") { runFactCheck(useSelection: false) }
+                }
+                Section("Style") {
+                    Button("Check style") { model.startStyleCheck() }
                 }
                 Section("Format") {
                     Button("Convert straight quotes to smart quotes") { applySmartQuotes(scope: .all) }

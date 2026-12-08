@@ -106,6 +106,12 @@ struct AppCommands: Commands {
                 }
                 .disabled(toolsAction == nil)
             }
+            Section("Style") {
+                Button("Check Style") {
+                    toolsAction?.runStyleCheck()
+                }
+                .disabled(toolsAction == nil)
+            }
         }
 
         // MARK: Share — Export drafts

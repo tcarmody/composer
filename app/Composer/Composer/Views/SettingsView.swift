@@ -175,7 +175,7 @@ private struct AISettingsPane: View {
             name: "anthropic",
             label: "Anthropic",
             placeholder: "sk-ant-…",
-            description: "Powers draft Assist, item summaries, and Ask chat."
+            description: "Powers draft Assist, item summaries, Ask chat, and the style check."
         ),
         .init(
             name: "openai",
@@ -188,6 +188,12 @@ private struct AISettingsPane: View {
             label: "Voyage",
             placeholder: "pa-…",
             description: "Powers vector search embeddings."
+        ),
+        .init(
+            name: "gemini",
+            label: "Gemini",
+            placeholder: "AIza…",
+            description: "Optional. Offers the Gemini models in the style check."
         ),
     ]
 
