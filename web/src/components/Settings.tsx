@@ -38,6 +38,12 @@ const KEYS: KeyDef[] = [
     placeholder: 'pa-…',
     description: 'Powers vector search embeddings.',
   },
+  {
+    name: 'gemini',
+    label: 'Gemini',
+    placeholder: 'AIza…',
+    description: 'Optional. Offers the Gemini models in the style check.',
+  },
 ]
 
 export function Settings({ onClose }: Props) {

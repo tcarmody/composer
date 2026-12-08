@@ -331,6 +331,246 @@ function parseFactCheckRecord(record: string): FactCheckStreamEvent | null {
 
 // ─── collections ──────────────────────────────────────
 
+// ─── style check ──────────────────────────────────────
+// The Batch style checker run on a draft: see backend/services/style.py.
+
+export interface StyleFix {
+  id: string
+  start: number
+  end: number
+  before: string
+  after: string
+  rule_id: string
+  guide: string
+  why: string
+  location: string | null
+  reverted: boolean
+}
+
+export type StyleFlagStatus = 'open' | 'approved' | 'edited' | 'dismissed'
+
+export interface StyleFlag {
+  id: string
+  passage: string
+  proposal: string
+  why: string
+  note: string | null
+  guide: string
+  pass: string
+  location: string | null
+  confidence: string | null
+  status: StyleFlagStatus
+  resolution: string | null
+  deletion: boolean
+  anchored: boolean
+  query_only: boolean
+  settled_by: number | null
+}
+
+export interface StyleReading {
+  state: 'running' | 'done' | 'failed'
+  phase: string
+  pending: string[]
+  done: string[]
+  error: string
+}
+
+export interface StyleDiscord {
+  section: string
+  with?: string[]
+  problem: string
+  needs?: string
+}
+
+export interface StyleRewriting {
+  state: 'idle' | 'running' | 'done' | 'failed'
+  phase: string
+  error: string
+  sections: number
+  accord: StyleDiscord[]
+  accord_after: StyleDiscord[]
+}
+
+export interface StyleCheck {
+  id: string
+  draft_id: string
+  genre: { genre: string; confident?: boolean; conflict?: string | null }
+  fixes: StyleFix[]
+  flags: StyleFlag[]
+  notes: string[]
+  pass_errors: Record<string, string>
+  reading: StyleReading
+  rewriting: StyleRewriting
+  verification: {
+    clean: boolean
+    discrepancies: { kind: string; detail: string; severity: string }[]
+  } | null
+  plan: { id: string | null; label: string } | null
+  stale: boolean
+  applied: boolean
+  version: number
+  /** Where each fix and flag sits in the draft's Markdown, as [start, end). */
+  markdown_spans: Record<string, [number, number] | null>
+}
+
+export interface StylePlan {
+  id: string
+  label: string
+  available: boolean
+  why_not: string
+}
+
+export interface StylePlans {
+  plans: StylePlan[]
+  default: string
+  guide: { name: string; bundled: boolean; entries: number }
+}
+
+export interface StyleApplyResult {
+  draft: Draft
+  not_applied: { start: number; end: number; was: string; now: string }[]
+}
+
+export type StyleFlagAction =
+  | 'approve'
+  | 'dismiss'
+  | 'settle'
+  | 'edit'
+  | 'reopen'
+  | 'regenerate'
+
+export const getStylePlans = () => api.get<StylePlans>('/style/plans')
+
+export const getStyleCheck = (draftId: string) =>
+  api.get<StyleCheck>(`/drafts/${draftId}/style`)
+
+export const decideStyleFlag = (
+  draftId: string,
+  flagId: string,
+  action: StyleFlagAction,
+  extra: { text?: string; complaint?: string } = {}
+) =>
+  api.post<StyleCheck>(`/drafts/${draftId}/style/flags/${flagId}`, {
+    action,
+    ...extra,
+  })
+
+export const revertStyleFix = (draftId: string, fixId: string, reverted: boolean) =>
+  api.post<StyleCheck>(`/drafts/${draftId}/style/fixes/${fixId}`, { reverted })
+
+export const rewriteStyleSections = (draftId: string) =>
+  api.post<StyleCheck>(`/drafts/${draftId}/style/rewrite`, {})
+
+export const applyStyleCheck = (draftId: string) =>
+  api.post<StyleApplyResult>(`/drafts/${draftId}/style/apply`, {})
+
+/** The backend's own sentence for a refusal, rather than its JSON. */
+export function errorDetail(e: unknown): string {
+  if (e instanceof ApiError) {
+    try {
+      const detail = (JSON.parse(e.message) as { detail?: unknown }).detail
+      if (typeof detail === 'string') return detail
+    } catch {
+      // not JSON: fall through
+    }
+    return e.message
+  }
+  return (e as Error)?.message ?? String(e)
+}
+
+export type StyleStreamEvent =
+  | { type: 'started'; check: StyleCheck }
+  | {
+      type: 'progress'
+      reading: StyleReading
+      rewriting: StyleRewriting
+      version: number
+    }
+  | { type: 'done'; check: StyleCheck }
+
+/**
+ * Start a style check. The backend answers once the mechanical fixes are made
+ * (`started`), reports as the reading passes come back (`progress`), and sends
+ * the whole check again when they have finished (`done`).
+ */
+export async function* streamStyleCheck(params: {
+  draftId: string
+  plan?: string | null
+  signal?: AbortSignal
+}): AsyncGenerator<StyleStreamEvent> {
+  const headers = new Headers({
+    'Content-Type': 'application/json',
+    Accept: 'text/event-stream',
+  })
+  if (API_KEY) headers.set('X-API-Key', API_KEY)
+
+  const res = await fetch(`/api/drafts/${params.draftId}/style`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(params.plan ? { plan: params.plan } : {}),
+    signal: params.signal,
+  })
+  if (!res.ok || !res.body) {
+    const text = await res.text().catch(() => res.statusText)
+    throw new ApiError(res.status, text || res.statusText)
+  }
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let sep = buffer.indexOf('\n\n')
+      while (sep >= 0) {
+        const record = buffer.slice(0, sep)
+        buffer = buffer.slice(sep + 2)
+        const event = parseStyleRecord(record)
+        if (event) yield event
+        sep = buffer.indexOf('\n\n')
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+function parseStyleRecord(record: string): StyleStreamEvent | null {
+  let name: string | null = null
+  let data = ''
+  for (const raw of record.split('\n')) {
+    const line = raw.replace(/\r$/, '')
+    if (line.startsWith('event:')) name = line.slice('event:'.length).trim()
+    else if (line.startsWith('data:')) {
+      const chunk = line.slice('data:'.length).trim()
+      data = data ? `${data}\n${chunk}` : chunk
+    }
+  }
+  if (!name || !data) return null
+  let json: Record<string, unknown>
+  try {
+    json = JSON.parse(data)
+  } catch {
+    return null
+  }
+  switch (name) {
+    case 'started':
+    case 'done':
+      return { type: name, check: json as unknown as StyleCheck }
+    case 'progress':
+      return {
+        type: 'progress',
+        reading: json.reading as StyleReading,
+        rewriting: json.rewriting as StyleRewriting,
+        version: json.version as number,
+      }
+    default:
+      return null
+  }
+}
+
 export type MemberType = 'item' | 'note' | 'draft'
 
 export interface Collection {
