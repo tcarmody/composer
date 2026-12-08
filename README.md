@@ -65,6 +65,33 @@ PATCH  /items/{id}             body: { archived: true | false }
 DELETE /items/{id}
 ```
 
+## Style checker
+
+Drafts can be checked against The Batch's style guide. The checker is the
+[style tool](https://github.com/tcarmody/style), included as a git submodule at
+`vendor/style` and installed from there, so clone with `--recurse-submodules`
+(or run `git submodule update --init` in an existing clone) before `make setup`.
+
+It reads a draft's Markdown, makes the mechanical fixes at once and reads the
+draft in the background for the rest; you accept or reject each change, and
+**apply** writes the accepted ones back into the draft, touching only the words
+that changed. Applying is refused if the draft has changed since the check.
+It uses the Anthropic key from Settings; a Gemini key there offers the Gemini
+models as well. `STYLE_PLAN` sets the default models (see `.env.example`).
+
+```
+GET    /style/plans                         model choices, the default, the guide in use
+POST   /drafts/{id}/style                   start a check (SSE: started, progress, done)
+GET    /drafts/{id}/style                   the check as it stands
+POST   /drafts/{id}/style/flags/{flag_id}   approve | dismiss | settle | edit | reopen | regenerate
+POST   /drafts/{id}/style/fixes/{fix_id}    undo a mechanical fix, or put it back
+POST   /drafts/{id}/style/rewrite           research summaries: sections rewritten to accord
+POST   /drafts/{id}/style/apply             write the accepted changes into the draft
+```
+
+To update the checker, move the submodule to a newer commit of the style tool's
+`composer-embedding` branch and run `uv lock`.
+
 ## Layout
 
 ```

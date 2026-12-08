@@ -1,0 +1,281 @@
+"""
+The Batch style checker, run on a draft.
+
+The checker is the `batchstyle` library from the vendor/style submodule (see its README,
+"Embedding the tool in another application"). This module is the seam between it and Composer:
+
+- **Markdown in and out.** A draft's body is Markdown as Composer's editors write it. The checker
+  reads plain copy, so the body is translated with `batchstyle.markdown`, and an accepted
+  revision is written back into the Markdown touching only the words that changed. A change the
+  translation cannot write safely (one that would cut a bold run in two, say) is returned for
+  the writer to make by hand rather than written badly.
+- **Keys and choices from Composer's Settings.** The Anthropic and Gemini keys come from the
+  secret store, read on every call, so a key changed in Settings applies to the next check.
+  `STYLE_PLAN` chooses the default models (see `batchstyle.llm.plans`).
+- **One check per draft, held in memory.** A check is the checker's analysis plus the Markdown
+  it read. The reading passes run in the background, so a check returns as soon as the
+  mechanical fixes are made and fills in as the passes report. Decisions on it (accept, reject,
+  edit, undo a fix) are the checker's own (`batchstyle.session`). A backend restart forgets
+  checks; the panel runs a new one.
+- **Applying is guarded.** The revision is written only if the draft's body is still the
+  Markdown the check read. Otherwise the positions no longer fit, and the writer runs the check
+  again.
+
+The checker's working files (its dismissal record, uploaded guides) live in a `style/` folder
+beside Composer's database.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import threading
+from dataclasses import dataclass, field
+
+from ..config import config
+from . import secret_store
+
+_configured = False
+_configure_lock = threading.Lock()
+
+
+def _configure() -> None:
+    """Point the checker at Composer's data folder and Settings. Once per process."""
+    global _configured
+    with _configure_lock:
+        if _configured:
+            return
+        folder = config.DB_PATH.parent / "style"
+        folder.mkdir(parents=True, exist_ok=True)
+        os.environ["BATCH_DATA_DIR"] = str(folder)
+        from batchstyle import llm
+
+        llm.set_config_source(_style_config)
+        _configured = True
+
+
+def _style_config() -> dict:
+    # None keeps what the checker would otherwise read, so an unset key here does not hide one
+    # set in the environment.
+    return {
+        "api_key": secret_store.get("anthropic") or None,
+        "gemini_api_key": secret_store.get("gemini") or None,
+        "plan": config.STYLE_PLAN or None,
+    }
+
+
+class StyleError(Exception):
+    """A request the checker refused, with the HTTP status to answer with."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+@dataclass
+class StyleCheck:
+    draft_id: str
+    markdown: str          # the body the check read
+    analysis: object       # batchstyle.pipeline.Analysis
+    applied: bool = False  # its revision has been written into the draft
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+
+_checks: dict[str, StyleCheck] = {}
+_checks_lock = threading.Lock()
+
+
+def _get(draft_id: str) -> StyleCheck:
+    with _checks_lock:
+        check = _checks.get(draft_id)
+    if check is None:
+        raise StyleError(404, "No style check for this draft. Run one first.")
+    return check
+
+
+def forget(draft_id: str) -> None:
+    with _checks_lock:
+        _checks.pop(draft_id, None)
+
+
+# -- what the panel reads ------------------------------------------------------------------
+
+def _markdown_span(translation, start: int, end: int) -> list[int] | None:
+    """Where the checker's passage [start, end) sits in the Markdown body, for the editor to
+    find it."""
+    spans = [s for s in translation.spans[max(start, 0):max(end, 0)] if s is not None]
+    if start < 0 or not spans:
+        return None
+    return [spans[0][0], spans[-1][1]]
+
+
+def payload(check: StyleCheck, current_body: str | None = None) -> dict:
+    """The analysis as the checker's own page receives it, with Composer's additions:
+
+    - `markdown_spans`: where each flag and fix sits in the draft's Markdown
+    - `stale`: the draft has changed since the check read it, so nothing can be applied
+    - `applied`: the check's revision has already been written into the draft
+    """
+    from batchstyle import markdown
+
+    a = check.analysis
+    with a.lock:
+        data = a.as_dict()
+    tr = markdown.from_markdown(check.markdown)
+    spans = {}
+    for f in a.fixes:
+        spans[f.id] = _markdown_span(tr, f.start, f.end)
+    for f in a.flags:
+        spans[f.id] = _markdown_span(tr, f.start, f.end) if f.start >= 0 else None
+    data["draft_id"] = check.draft_id
+    data["markdown_spans"] = spans
+    data["stale"] = current_body is not None and current_body != check.markdown
+    data["applied"] = check.applied
+    return data
+
+
+def plans() -> dict:
+    """The model choices, which can run here, and the default; and which guide is in use."""
+    _configure()
+    from batchstyle import llm
+    from batchstyle.guide import default_guide
+
+    guide = default_guide()
+    return {
+        "plans": [p.as_dict() for p in llm.plans()],
+        "default": llm.plan().id,
+        "guide": {"name": os.path.basename(guide.path), "bundled": guide.is_bundled,
+                  "entries": len(guide.entries)},
+    }
+
+
+# -- running a check -----------------------------------------------------------------------
+
+def start(draft_id: str, body: str, plan: str | None = None, use_model: bool = True) -> StyleCheck:
+    """Read the draft. Returns once the mechanical fixes are made; the reading passes go on in
+    the background."""
+    _configure()
+    from batchstyle import jobs, llm, markdown
+
+    text = markdown.from_markdown(body).text
+    if not text.strip():
+        raise StyleError(400, "The draft is empty.")
+    try:
+        analysis = jobs.begin(text, use_model=use_model, plan=plan or None)
+    except llm.LLMUnavailable as exc:
+        raise StyleError(400, str(exc)) from exc
+    check = StyleCheck(draft_id=draft_id, markdown=body, analysis=analysis)
+    with _checks_lock:
+        _checks[draft_id] = check
+    return check
+
+
+def get(draft_id: str) -> StyleCheck:
+    return _get(draft_id)
+
+
+def reading(check: StyleCheck) -> bool:
+    a = check.analysis
+    with a.lock:
+        out = (a.reading.get("state") == "running"
+               or a.rewriting.get("state") == "running")
+    return out
+
+
+async def follow(check: StyleCheck, interval: float = 0.5):
+    """Yield (event, payload) as the check fills in: "started" at once, "progress" whenever the
+    background work moves, and "done" when it has finished."""
+    yield "started", payload(check)
+    seen = check.analysis.version
+    while reading(check):
+        await asyncio.sleep(interval)
+        version = check.analysis.version
+        if version != seen:
+            seen = version
+            a = check.analysis
+            with a.lock:
+                progress = {"reading": dict(a.reading), "rewriting": dict(a.rewriting),
+                            "version": a.version}
+            yield "progress", progress
+    yield "done", payload(check)
+
+
+# -- decisions -----------------------------------------------------------------------------
+
+def _guard(check: StyleCheck) -> None:
+    if check.applied:
+        raise StyleError(409, "This check's changes are already in the draft. Run a new check.")
+
+
+def decide(draft_id: str, flag_id: str, action: str, text: str | None = None,
+           complaint: str | None = None) -> StyleCheck:
+    from batchstyle import session
+
+    check = _get(draft_id)
+    _guard(check)
+    with check.analysis.lock:
+        try:
+            session.decide(check.analysis, flag_id, action, text=text, complaint=complaint)
+        except session.Refused as refused:
+            raise StyleError(refused.status, refused.message) from refused
+    return check
+
+
+def revert_fix(draft_id: str, fix_id: str, reverted: bool) -> StyleCheck:
+    from batchstyle import session
+
+    check = _get(draft_id)
+    _guard(check)
+    with check.analysis.lock:
+        try:
+            session.revert_fix(check.analysis, fix_id, reverted)
+        except session.Refused as refused:
+            raise StyleError(refused.status, refused.message) from refused
+    return check
+
+
+def rewrite_sections(draft_id: str) -> StyleCheck:
+    """For a research summary: rewrite the sections so they accord with each other. Each
+    rewritten section comes back as a flag to decide."""
+    from batchstyle import jobs
+
+    check = _get(draft_id)
+    _guard(check)
+    with check.analysis.lock:
+        why_not = jobs.can_rewrite(check.analysis)
+        if why_not:
+            status = 409 if ("still out" in why_not or "already" in why_not) else 400
+            raise StyleError(status, why_not)
+        jobs.begin_rewrite(check.analysis)
+    return check
+
+
+def revision(draft_id: str, current_body: str) -> tuple[str, list[dict]]:
+    """The draft's body with the check's accepted changes and fixes made, and the changes that
+    could not be written into the Markdown, for the writer to make by hand.
+
+    Refused if the draft has changed since the check read it, or while the check is still
+    reading (its findings are not all in yet).
+    """
+    from batchstyle import markdown
+
+    check = _get(draft_id)
+    _guard(check)
+    if current_body != check.markdown:
+        raise StyleError(409, "The draft has changed since it was checked, so the check's "
+                              "positions no longer fit it. Run the check again.")
+    if reading(check):
+        raise StyleError(409, "The check is still reading the draft. Apply once it has "
+                              "finished.")
+    a = check.analysis
+    with a.lock:
+        original, revised = a.original, a.revised
+    body, refused = markdown.revise(check.markdown, original, revised)
+    left = [{"start": s, "end": e, "was": original[s:e], "now": t} for s, e, t in refused]
+    return body, left
+
+
+def mark_applied(draft_id: str) -> None:
+    check = _get(draft_id)
+    check.applied = True
