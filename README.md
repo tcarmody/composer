@@ -90,7 +90,7 @@ POST   /drafts/{id}/style/apply             write the accepted changes into the 
 ```
 
 To update the checker, move the submodule to a newer commit of the style tool's
-`composer-embedding` branch and run `uv lock`.
+`main` branch and run `uv lock`.
 
 ## Layout
 

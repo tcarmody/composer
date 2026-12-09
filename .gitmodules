@@ -1,4 +1,4 @@
 [submodule "vendor/style"]
 	path = vendor/style
 	url = https://github.com/tcarmody/style.git
-	branch = composer-embedding
+	branch = main
