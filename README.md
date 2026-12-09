@@ -72,6 +72,12 @@ Drafts can be checked against The Batch's style guide. The checker is the
 `vendor/style` and installed from there, so clone with `--recurse-submodules`
 (or run `git submodule update --init` in an existing clone) before `make setup`.
 
+The style tool's repository is private, so Railway can't fetch the submodule
+when it builds from GitHub. The backend is deployed by the
+[Deploy backend](.github/workflows/deploy-backend.yml) workflow instead: it
+checks out with submodules and runs `railway up`. Its header lists the secrets
+and variable it needs.
+
 It reads a draft's Markdown, makes the mechanical fixes at once and reads the
 draft in the background for the rest; you accept or reject each change, and
 **apply** writes the accepted ones back into the draft, touching only the words

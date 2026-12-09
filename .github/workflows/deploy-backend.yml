@@ -1,0 +1,62 @@
+# Deploys the backend to Railway on pushes to main.
+#
+# Railway's own GitHub integration can't do this: it builds from the GitHub source without
+# submodules, and vendor/style is a submodule of a private repository. So this workflow checks the
+# repository out with its submodules and uploads the result with `railway up`, which builds it with
+# the Dockerfile as before. Turn off the Railway service's own auto-deploy from GitHub, or each
+# push deploys twice.
+#
+# Needs, in the repository's Actions settings:
+#   secret   STYLE_REPO_TOKEN  a fine-grained token with read-only Contents access to tcarmody/style
+#   secret   RAILWAY_TOKEN     a Railway project token for the production environment
+#   variable RAILWAY_SERVICE   the name of the backend's Railway service
+
+name: Deploy backend
+
+on:
+  push:
+    branches: [main]
+    # Only what goes into the image. The Mac and web apps don't.
+    paths:
+      - backend/**
+      - vendor/style
+      - Dockerfile
+      - .dockerignore
+      - pyproject.toml
+      - uv.lock
+      - .python-version
+      - railway.json
+      - .github/workflows/deploy-backend.yml
+  workflow_dispatch:
+
+# One deploy at a time; a newer push waits for the one in flight rather than cancelling it.
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+          token: ${{ secrets.STYLE_REPO_TOKEN }}
+          persist-credentials: false
+
+      - name: Confirm the style tool is present
+        run: test -f vendor/style/pyproject.toml
+
+      - name: Install the Railway CLI
+        run: npm install --global @railway/cli@5
+
+      - name: Deploy
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
+        run: railway up --ci --service "$RAILWAY_SERVICE"
