@@ -32,6 +32,7 @@ enum FactCheckScope { case selection, all }
 struct ToolsAction {
     let runAssist: (DraftAssistAction) -> Void
     let runFactCheck: (FactCheckScope) -> Void
+    let runStyleCheck: () -> Void
     let hasSelection: Bool
 }
 

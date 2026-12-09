@@ -23,6 +23,8 @@ _KNOWN_KEYS: dict[str, str] = {
     "anthropic": "ANTHROPIC_API_KEY",
     "openai": "OPENAI_API_KEY",
     "voyage": "VOYAGE_API_KEY",
+    # Optional: offers the Gemini models in the style checker
+    "gemini": "GEMINI_API_KEY",
 }
 
 _LOCK = threading.Lock()

@@ -9,6 +9,7 @@ import {
 } from '../lib/api'
 import { cn } from '../lib/utils'
 import { FactCheckPanel } from './FactCheckPanel'
+import { StylePanel } from './StylePanel'
 
 interface Props {
   draftId: string | null
@@ -48,6 +49,14 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
   const [factCheck, setFactCheck] = useState<{ selection: string | null } | null>(
     null
   )
+  // The style check: `checkedBody` is the saved Markdown it read, and `run`
+  // remounts the panel for a fresh check.
+  const [style, setStyle] = useState<{
+    run: number
+    plan: string
+    checkedBody: string
+  } | null>(null)
+  const [styleSaving, setStyleSaving] = useState(false)
 
   useEffect(() => {
     if (!contextMenu) return
@@ -75,6 +84,42 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
   const startFactCheck = (selection: string | null) => {
     setContextMenu(null)
     setFactCheck({ selection })
+  }
+
+  // The check reads the saved draft, so unsaved edits are saved first.
+  const startStyleCheck = async (plan = '') => {
+    setContextMenu(null)
+    const loaded = loadedRef.current
+    const dirty =
+      !!loaded &&
+      (title !== loaded.title || body !== loaded.body || status !== loaded.status)
+    const checked = body
+    if (dirty) {
+      if (timerRef.current) clearTimeout(timerRef.current)
+      setStyleSaving(true)
+      try {
+        await patchMutation.mutateAsync({ title: title || null, body: checked, status })
+      } catch {
+        setStyleSaving(false)
+        return
+      }
+      setStyleSaving(false)
+    }
+    setStyle((prev) => ({ run: (prev?.run ?? 0) + 1, plan, checkedBody: checked }))
+  }
+
+  // The backend has written the style check's changes: show what it saved.
+  const onStyleApplied = (updated: Draft) => {
+    loadedRef.current = {
+      id: updated.id,
+      title: updated.title ?? '',
+      body: updated.body,
+      status: updated.status,
+    }
+    setBody(updated.body)
+    setSavedAt(new Date())
+    qc.setQueryData(['draft', updated.id], updated)
+    qc.invalidateQueries({ queryKey: ['drafts'] })
   }
 
   const locateInDraft = (offset: number, length: number) => {
@@ -233,6 +278,14 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
             >
               Fact-check
             </button>
+            <button
+              onClick={() => startStyleCheck(style?.plan ?? '')}
+              disabled={styleSaving}
+              className="text-xs border px-3 py-1 rounded-md hover:bg-muted disabled:opacity-50"
+              title="Check the draft against The Batch's style guide"
+            >
+              {styleSaving ? 'Saving…' : 'Style'}
+            </button>
             <ExportMenu draft={data} currentBody={body} currentTitle={title} />
             <button
               onClick={() => {
@@ -262,6 +315,7 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
               startFactCheck(contextMenu.selection)
             }
             onFactCheckDraft={() => startFactCheck(null)}
+            onStyleCheck={() => startStyleCheck(style?.plan ?? '')}
           />
         )}
       </div>
@@ -271,6 +325,19 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
           selection={factCheck.selection}
           onClose={() => setFactCheck(null)}
           onLocate={locateInDraft}
+        />
+      )}
+      {style && (
+        <StylePanel
+          key={style.run}
+          draftId={data.id}
+          plan={style.plan}
+          checkedBody={style.checkedBody}
+          currentBody={body}
+          onClose={() => setStyle(null)}
+          onLocate={locateInDraft}
+          onApplied={onStyleApplied}
+          onRecheck={(plan) => startStyleCheck(plan)}
         />
       )}
     </div>
@@ -283,12 +350,14 @@ function ContextMenu({
   selection,
   onFactCheckSelection,
   onFactCheckDraft,
+  onStyleCheck,
 }: {
   x: number
   y: number
   selection: string | null
   onFactCheckSelection: () => void
   onFactCheckDraft: () => void
+  onStyleCheck: () => void
 }) {
   return (
     <div
@@ -315,6 +384,15 @@ function ContextMenu({
         }}
       >
         Fact-check entire draft
+      </button>
+      <button
+        className="w-full text-left px-3 py-1.5 hover:bg-muted"
+        onMouseDown={(e) => {
+          e.stopPropagation()
+          onStyleCheck()
+        }}
+      >
+        Check style
       </button>
     </div>
   )

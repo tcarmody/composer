@@ -473,6 +473,119 @@ final class APIClient {
         }
     }
 
+    // MARK: - Style check
+
+    func stylePlans() async throws -> StylePlansResponse {
+        try await request("/style/plans")
+    }
+
+    func getStyleCheck(draftId: String) async throws -> StyleCheck {
+        try await request("/drafts/\(draftId)/style")
+    }
+
+    func decideStyleFlag(
+        draftId: String,
+        flagId: String,
+        action: StyleFlagAction,
+        text: String? = nil,
+        complaint: String? = nil
+    ) async throws -> StyleCheck {
+        var payload: [String: Any] = ["action": action.rawValue]
+        if let text { payload["text"] = text }
+        if let complaint { payload["complaint"] = complaint }
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        return try await request(
+            "/drafts/\(draftId)/style/flags/\(flagId)", method: "POST", body: body
+        )
+    }
+
+    func revertStyleFix(draftId: String, fixId: String, reverted: Bool) async throws -> StyleCheck {
+        let body = try JSONSerialization.data(withJSONObject: ["reverted": reverted])
+        return try await request(
+            "/drafts/\(draftId)/style/fixes/\(fixId)", method: "POST", body: body
+        )
+    }
+
+    func rewriteStyleSections(draftId: String) async throws -> StyleCheck {
+        try await request(
+            "/drafts/\(draftId)/style/rewrite", method: "POST", body: Data("{}".utf8)
+        )
+    }
+
+    func applyStyleCheck(draftId: String) async throws -> StyleApplyResponse {
+        try await request(
+            "/drafts/\(draftId)/style/apply", method: "POST", body: Data("{}".utf8)
+        )
+    }
+
+    /// Start a style check. The backend answers once the mechanical fixes are made
+    /// (`started`), reports as the reading passes come back (`progress`), and sends the
+    /// whole check again when they have finished (`done`).
+    func streamStyleCheck(
+        draftId: String,
+        plan: String?
+    ) -> AsyncThrowingStream<StyleStreamEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    guard let url = URL(string: "/drafts/\(draftId)/style", relativeTo: baseURL) else {
+                        throw APIError.invalidURL
+                    }
+                    var req = URLRequest(url: url)
+                    req.httpMethod = "POST"
+                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                    req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+                    if let key = apiKey, !key.isEmpty {
+                        req.setValue(key, forHTTPHeaderField: "X-API-Key")
+                    }
+                    var payload: [String: Any] = [:]
+                    if let plan, !plan.isEmpty { payload["plan"] = plan }
+                    req.httpBody = try JSONSerialization.data(withJSONObject: payload)
+                    // The reading passes take as long as the slowest; a rewrite longer still.
+                    req.timeoutInterval = 600
+
+                    let (bytes, response) = try await session.bytes(for: req)
+                    guard let http = response as? HTTPURLResponse else {
+                        throw APIError.http(status: -1, body: "")
+                    }
+                    if !(200..<300).contains(http.statusCode) {
+                        var body = ""
+                        for try await line in bytes.lines {
+                            body += line + "\n"
+                            if body.count > 2000 { break }
+                        }
+                        throw APIError.http(status: http.statusCode, body: body)
+                    }
+
+                    var eventName: String?
+                    for try await line in bytes.lines {
+                        if line.isEmpty {
+                            eventName = nil
+                            continue
+                        }
+                        if line.hasPrefix("event:") {
+                            eventName = String(line.dropFirst("event:".count))
+                                .trimmingCharacters(in: .whitespaces)
+                        } else if line.hasPrefix("data:") {
+                            guard let name = eventName else { continue }
+                            let payload = String(line.dropFirst("data:".count))
+                                .trimmingCharacters(in: .whitespaces)
+                            if let event = StyleStreamEvent.parse(name: name, data: Data(payload.utf8)) {
+                                continuation.yield(event)
+                            }
+                        }
+                    }
+                    continuation.finish()
+                } catch is CancellationError {
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
     // MARK: - Admin
 
     func reindex() async throws -> [String: Int] {

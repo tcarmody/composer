@@ -41,6 +41,13 @@ final class DraftsModel: ObservableObject {
         case error(String)
     }
 
+    enum StylePhase {
+        case idle
+        case starting
+        case ready
+        case error(String)
+    }
+
     @Published var listState: ListState = .idle
     @Published var editorState: EditorState = .empty
     /// A load running over content that's already displayed. Views overlay a
@@ -59,9 +66,19 @@ final class DraftsModel: ObservableObject {
     @Published var sources: [DraftSource] = []
     @Published var factCheckPhase: FactCheckPhase = .idle
     @Published var factCheckClaims: [FactCheckClaimState] = []
+    // Style check: see DraftsModel+Style.swift
+    @Published var stylePhase: StylePhase = .idle
+    @Published var styleCheck: StyleCheck?
+    @Published var stylePlans: StylePlansResponse?
+    @Published var styleBusy: Bool = false
+    @Published var styleNotice: String?
+    @Published var styleNotApplied: [StyleNotApplied] = []
+    var styleTask: Task<Void, Never>?
+    /// The Markdown the check read. An edit since makes it stale: its positions no longer fit.
+    var styleCheckedMarkdown: String?
     @Published var pendingDelete: Draft?
 
-    private let api: APIClient
+    let api: APIClient
     private var autosaveTask: Task<Void, Never>?
     private let autosaveDelay: Duration = .milliseconds(1200)
     private var factCheckTask: Task<Void, Never>?
@@ -100,6 +117,8 @@ final class DraftsModel: ObservableObject {
 
     func select(_ id: String?) {
         autosaveTask?.cancel()
+        // A style check belongs to the draft it read.
+        if id != selectedId { cancelStyleCheck() }
         Task { [weak self] in
             guard let self else { return }
             if self.isDirty, case .editing = self.editorState {
@@ -168,6 +187,20 @@ final class DraftsModel: ObservableObject {
 
     func save() {
         Task { [weak self] in await self?.saveNow() }
+    }
+
+    /// Show a draft the backend has just changed (a style check applied, say), as `select`
+    /// loads one: the editor holds exactly the saved body, and nothing is left to save.
+    func loadIntoEditor(_ draft: Draft) {
+        autosaveTask?.cancel()
+        let attributed = MarkdownConverter.attributedString(from: draft.body)
+        editorState = .editing(draft, attributed, draft.body)
+        editorAttributed = attributed
+        titleDraft = draft.title ?? ""
+        statusDraft = draft.status
+        autosaveTask?.cancel()
+        isDirty = false
+        refreshList()
     }
 
     func loadSources(for draftId: String) async {

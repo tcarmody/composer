@@ -29,6 +29,7 @@ from .routes import (
     notes_router,
     search_router,
     settings_router,
+    style_router,
     sync_router,
 )
 from .services.sync import sync_worker
@@ -84,6 +85,7 @@ app.include_router(sync_router)
 app.include_router(items_router)
 app.include_router(notes_router)
 app.include_router(drafts_router)
+app.include_router(style_router)
 app.include_router(collections_router)
 app.include_router(admin_router)
 app.include_router(search_router)

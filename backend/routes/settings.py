@@ -36,6 +36,7 @@ class LLMKeysUpdateRequest(BaseModel):
     anthropic: str | None = None
     openai: str | None = None
     voyage: str | None = None
+    gemini: str | None = None
 
 
 def _status_response() -> LLMKeysStatusResponse:

@@ -46,6 +46,9 @@ class Config:
 
     LLM_PROVIDER: str = os.getenv("LLM_PROVIDER", "")
     LLM_MODEL: str = os.getenv("LLM_MODEL", "")
+    # The style checker's default models: an id from GET /style/plans, such as
+    # "claude:claude-opus-5-5", "gemini:gemini-4-carbon" or "hybrid". Empty: its own default.
+    STYLE_PLAN: str = os.getenv("STYLE_PLAN", "")
     EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "")
 
     DB_PATH: Path = Path(os.getenv("DB_PATH", "./data/composer.db"))

@@ -23,6 +23,13 @@ ENV UV_PYTHON_DOWNLOADS=never \
 # Install deps first so the layer caches across code changes.
 # --frozen: install exactly uv.lock, failing if it's out of date with pyproject.
 COPY pyproject.toml uv.lock .python-version ./
+# The style checker is a path dependency on the vendor/style submodule, and reads its rules,
+# principles and guide from there at run time, so the checkout is copied in whole. A build from a
+# clone made without --recurse-submodules has an empty folder here; say so plainly.
+COPY vendor/style ./vendor/style
+RUN test -f vendor/style/pyproject.toml || { \
+      echo "vendor/style is empty: clone with --recurse-submodules, or run" \
+           "'git submodule update --init' before building." >&2; exit 1; }
 RUN uv sync --frozen --no-dev --no-install-project
 
 # Application code (the importable `backend` package).
