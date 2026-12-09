@@ -82,7 +82,7 @@ struct NoteEditorView: View {
         HStack(spacing: Spacing.medium) {
             TextField("Untitled", text: $model.titleDraft, onEditingChanged: { _ in model.titleChanged() })
                 .textFieldStyle(.plain)
-                .font(.title2).bold()
+                .paneFont(.title2).bold()
                 .accessibilityLabel("Note title")
             Spacer()
             if model.isDirty {
@@ -99,7 +99,7 @@ struct NoteEditorView: View {
 
     private var linkSheet: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
-            Text("Insert link").font(.headline)
+            Text("Insert link").paneFont(.headline)
             TextField("https://…", text: $linkURLDraft)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 360)
@@ -144,7 +144,7 @@ struct RichTextEditorHosted: NSViewRepresentable {
     var menuBuilder: ((NSRange) -> [NSMenuItem])? = nil
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSTextView.scrollableTextView()
+        let scroll = ZoomingScrollView.scrollableTextView()
         guard let tv = scroll.documentView as? NSTextView else { return scroll }
         tv.isRichText = true
         tv.isEditable = true
@@ -162,12 +162,16 @@ struct RichTextEditorHosted: NSViewRepresentable {
         commands.store.textView = tv
         applyTheme(to: tv, scroll: scroll)
         context.coordinator.lastTheme = theme
+        scroll.magnification = context.environment.paneFontScale
         return scroll
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let tv = scroll.documentView as? NSTextView else { return }
         commands.store.textView = tv
+        // Zoom rather than resize fonts: the fonts are part of the draft.
+        let scale = context.environment.paneFontScale
+        if scroll.magnification != scale { scroll.magnification = scale }
         if context.coordinator.lastTheme != theme {
             applyTheme(to: tv, scroll: scroll)
             context.coordinator.lastTheme = theme

@@ -55,6 +55,7 @@ private struct FormatActionKey: FocusedValueKey { typealias Value = FormatAction
 private struct ToolsActionKey: FocusedValueKey { typealias Value = ToolsAction }
 private struct ShareActionKey: FocusedValueKey { typealias Value = ShareAction }
 private struct ArchiveActionKey: FocusedValueKey { typealias Value = ArchiveAction }
+private struct FontPaneKey: FocusedValueKey { typealias Value = FontPane }
 
 extension FocusedValues {
     var newItemAction: NewItemAction? {
@@ -88,5 +89,10 @@ extension FocusedValues {
     var archiveAction: ArchiveAction? {
         get { self[ArchiveActionKey.self] }
         set { self[ArchiveActionKey.self] = newValue }
+    }
+    /// The text-size pane holding keyboard focus. See `fontPane(_:)`.
+    var fontPane: FontPane? {
+        get { self[FontPaneKey.self] }
+        set { self[FontPaneKey.self] = newValue }
     }
 }

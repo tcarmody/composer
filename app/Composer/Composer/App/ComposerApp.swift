@@ -6,13 +6,13 @@ struct ComposerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            themed(MainView())
+            themed(MainView().trackFocusedFontPane())
                 .frame(minWidth: 900, minHeight: 600)
         }
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified)
         .commands {
-            AppCommands(appState: appState)
+            AppCommands(appState: appState, fontSizes: appState.fontSizes)
         }
 
         Settings {
@@ -31,6 +31,7 @@ struct ComposerApp: App {
     private func themed<Content: View>(_ content: Content) -> some View {
         content
             .environmentObject(appState)
+            .environmentObject(appState.fontSizes)
             .composerAppearance(
                 theme: appState.theme,
                 typeface: appState.typeface,

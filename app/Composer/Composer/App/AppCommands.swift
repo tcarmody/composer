@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AppCommands: Commands {
     @ObservedObject var appState: AppState
+    @ObservedObject var fontSizes: PaneFontSizes
     @FocusedValue(\.newItemAction) private var newItemAction
     @FocusedValue(\.refreshAction) private var refreshAction
     @FocusedValue(\.saveAction) private var saveAction
@@ -10,6 +11,36 @@ struct AppCommands: Commands {
     @FocusedValue(\.formatAction) private var formatAction
     @FocusedValue(\.toolsAction) private var toolsAction
     @FocusedValue(\.shareAction) private var shareAction
+
+    /// Text size, per pane. The shortcuts act on the pane last focused or
+    /// clicked; the submenu reaches every pane directly.
+    @ViewBuilder
+    private var textSizeCommands: some View {
+        let pane = fontSizes.activePane
+        Section("Text Size: \(pane.label)") {
+            Button("Bigger") { fontSizes.increase(pane) }
+                .keyboardShortcut("=", modifiers: .command)
+                .disabled(!fontSizes.canIncrease(pane))
+            Button("Smaller") { fontSizes.decrease(pane) }
+                .keyboardShortcut("-", modifiers: .command)
+                .disabled(!fontSizes.canDecrease(pane))
+            Button("Actual Size") { fontSizes.reset(pane) }
+                .keyboardShortcut("0", modifiers: .command)
+                .disabled(fontSizes.isActualSize(pane))
+        }
+        Menu("Text Size by Pane") {
+            ForEach(FontPane.allCases) { p in
+                Menu("\(p.label) (\(Int((fontSizes.scale(for: p) * 100).rounded()))%)") {
+                    Button("Bigger") { fontSizes.increase(p) }
+                        .disabled(!fontSizes.canIncrease(p))
+                    Button("Smaller") { fontSizes.decrease(p) }
+                        .disabled(!fontSizes.canDecrease(p))
+                    Button("Actual Size") { fontSizes.reset(p) }
+                        .disabled(fontSizes.isActualSize(p))
+                }
+            }
+        }
+    }
 
     var body: some Commands {
         // MARK: File
@@ -55,6 +86,8 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("d", modifiers: [.command, .option])
             .disabled(appState.selectedTab == .drafts)
+            Divider()
+            textSizeCommands
         }
 
         // MARK: Edit — Archive / Delete focus-aware

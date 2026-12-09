@@ -28,7 +28,7 @@ struct ItemListView: View {
             DelayedProgressView()
         case .error(let msg):
             Text("Failed to load: \(msg)")
-                .font(.caption)
+                .paneFont(.caption)
                 .foregroundStyle(.red)
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -52,7 +52,7 @@ struct ItemListView: View {
                         }
                     } header: {
                         Text("\(response.total) item\(response.total == 1 ? "" : "s")")
-                            .font(.caption)
+                            .paneFont(.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -143,21 +143,21 @@ private struct ItemRowView: View {
         VStack(alignment: .leading, spacing: Spacing.xsmall) {
             HStack(alignment: .firstTextBaseline) {
                 Text(item.title)
-                    .font(typeface.rowTitle)
+                    .paneTypeface(size: 13, weight: .medium)
                     .lineLimit(2)
                 Spacer(minLength: 8)
                 Text(BackendDate.shortDate(item.publishedAt ?? item.promotedAt))
-                    .font(.caption2)
+                    .paneFont(.caption2)
                     .foregroundStyle(.secondary)
             }
             if let author = item.author, !author.isEmpty {
                 Text(author)
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.secondary)
             }
             if density.showSummaryPreview, let summary = item.summary, !summary.isEmpty {
                 Text(summary)
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }

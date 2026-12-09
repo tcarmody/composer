@@ -24,7 +24,7 @@ struct DraftsListView: View {
             DelayedProgressView()
         case .error(let msg):
             Text("Failed to load: \(msg)")
-                .font(.caption)
+                .paneFont(.caption)
                 .foregroundStyle(.red)
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -69,19 +69,19 @@ private struct DraftRow: View {
         VStack(alignment: .leading, spacing: Spacing.xsmall) {
             HStack(spacing: Spacing.small) {
                 Text(displayTitle)
-                    .font(typeface.rowTitle)
+                    .paneTypeface(size: 13, weight: .medium)
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 StatusBadge(status: draft.status)
             }
             if density.showSummaryPreview, !previewBody.isEmpty {
                 Text(previewBody)
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
             Text(BackendDate.dateTime(draft.updatedAt))
-                .font(.caption2)
+                .paneFont(.caption2)
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, density.verticalPadding)
@@ -117,7 +117,7 @@ private struct StatusBadge: View {
 
     var body: some View {
         Text(status.label)
-            .font(.caption2.weight(.semibold))
+            .paneFont(.caption2, weight: .semibold)
             .padding(.horizontal, Spacing.small)
             .padding(.vertical, Spacing.tight)
             .background(tone.fill(scheme), in: Capsule())

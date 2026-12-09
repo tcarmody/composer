@@ -84,7 +84,7 @@ struct ItemDetailView: View {
                     HStack {
                         ForEach(item.keywords, id: \.self) { kw in
                             Text(kw)
-                                .font(.caption)
+                                .paneFont(.caption)
                                 .padding(.horizontal, Spacing.small).padding(.vertical, Spacing.tight)
                                 .background(Color.secondary.opacity(0.12))
                                 .clipShape(Capsule())
@@ -104,9 +104,9 @@ struct ItemDetailView: View {
                             ForEach(item.relatedLinks, id: \.url) { link in
                                 if let url = URL(string: link.url) {
                                     Link(link.title ?? link.url, destination: url)
-                                        .font(.body)
+                                        .paneFont(.body)
                                 } else {
-                                    Text(link.title ?? link.url).font(.body)
+                                    Text(link.title ?? link.url).paneFont(.body)
                                 }
                             }
                         }
@@ -117,7 +117,7 @@ struct ItemDetailView: View {
             .frame(maxWidth: 760, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .font(typeface.readingBody)
+        .paneTypeface(size: 14)
     }
 
     @ViewBuilder
@@ -125,7 +125,7 @@ struct ItemDetailView: View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             HStack {
                 Text(sourceLine(item))
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
                     .lineLimit(1)
@@ -176,7 +176,7 @@ struct ItemDetailView: View {
                 .disabled(model.runningAction != nil)
             }
             Text(item.title)
-                .font(.title2).bold()
+                .paneFont(.title2).bold()
             HStack(spacing: Spacing.small) {
                 if let author = item.author, !author.isEmpty {
                     Text(author)
@@ -192,11 +192,11 @@ struct ItemDetailView: View {
                     Link("original", destination: url)
                 }
             }
-            .font(.caption)
+            .paneFont(.caption)
             .foregroundStyle(.secondary)
             if let err = model.actionError {
                 Label(err, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.red)
             }
         }
@@ -274,7 +274,7 @@ struct ItemDetailView: View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             HStack {
                 Text(title)
-                    .font(.caption).bold()
+                    .paneFont(.caption).bold()
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
                 Spacer()
@@ -287,7 +287,7 @@ struct ItemDetailView: View {
                             app.hasCurrentDraft ? "Append to Draft" : "New Draft",
                             systemImage: "arrow.right.doc.on.clipboard"
                         )
-                        .font(.caption)
+                        .paneFont(.caption)
                     }
                     .buttonStyle(.borderless)
                     .help(app.hasCurrentDraft

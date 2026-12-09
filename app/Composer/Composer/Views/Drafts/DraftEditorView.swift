@@ -11,6 +11,10 @@ struct DraftEditorView: View {
     @State private var linkURLDraft = ""
     @State private var showSourcesPopover = false
 
+    /// In the Draft panel beside another tab the whole editor is a side
+    /// panel; in the Drafts tab it's the editor pane.
+    private var editorPane: FontPane { isCompact ? .sidePanel : .editor }
+
     var body: some View {
         Group {
             switch model.editorState {
@@ -20,6 +24,7 @@ struct DraftEditorView: View {
                     systemImage: "doc.text",
                     description: Text("Pick a draft from the list, or start a new one.")
                 )
+                .fontPane(editorPane)
             case .loading:
                 DelayedProgressView()
             case .error(let msg):
@@ -28,6 +33,7 @@ struct DraftEditorView: View {
                     systemImage: "exclamationmark.triangle",
                     description: Text(msg)
                 )
+                .fontPane(editorPane)
             case .editing(let draft, _, _):
                 editor(draft: draft)
                     .sheet(isPresented: $showLinkSheet) { linkSheet }
@@ -190,6 +196,7 @@ struct DraftEditorView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .fontPane(editorPane)
             if !isFactCheckIdle {
                 Divider()
                 FactCheckPanel(
@@ -197,10 +204,12 @@ struct DraftEditorView: View {
                     onLocate: locateClaim,
                     onApplyCorrection: applyCorrection
                 )
+                .fontPane(.sidePanel)
             }
             if !model.isStyleIdle {
                 Divider()
                 StylePanel(model: model, onLocate: locateStylePassage)
+                    .fontPane(.sidePanel)
             }
         }
         .navigationSubtitle(isCompact ? "" : (model.isDirty ? "Unsaved changes" : ""))
@@ -312,7 +321,7 @@ struct DraftEditorView: View {
         HStack(spacing: Spacing.medium) {
             TextField("Untitled", text: $model.titleDraft, onEditingChanged: { _ in model.titleChanged() })
                 .textFieldStyle(.plain)
-                .font(.title2).bold()
+                .paneFont(.title2).bold()
                 .accessibilityLabel("Draft title")
             Picker("Status", selection: Binding(
                 get: { model.statusDraft },
@@ -344,7 +353,7 @@ struct DraftEditorView: View {
         HStack(spacing: Spacing.small) {
             TextField("Untitled", text: $model.titleDraft, onEditingChanged: { _ in model.titleChanged() })
                 .textFieldStyle(.plain)
-                .font(.headline)
+                .paneFont(.headline)
                 .accessibilityLabel("Draft title")
             Circle()
                 .fill(model.isDirty ? StatusTone.caution.accent : Color.clear)
@@ -426,10 +435,10 @@ struct DraftEditorView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Sources")
-                    .font(.headline)
+                    .paneFont(.headline)
                 Spacer()
                 Text("\(model.sources.count)")
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, Spacing.large)
@@ -480,18 +489,18 @@ struct DraftEditorView: View {
                     showSourcesPopover = false
                 } label: {
                     Text(group.title ?? "(untitled)")
-                        .font(.subheadline).bold()
+                        .paneFont(.subheadline).bold()
                         .lineLimit(1)
                 }
                 .buttonStyle(.link)
                 Spacer(minLength: 8)
                 Text("\(group.sources.count)")
-                    .font(.caption2)
+                    .paneFont(.caption2)
                     .foregroundStyle(.secondary)
             }
             if let author = group.author, !author.isEmpty {
                 Text(author)
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.secondary)
             }
             HStack {
@@ -501,7 +510,7 @@ struct DraftEditorView: View {
                 }
                 .buttonStyle(.borderless)
                 .controlSize(.small)
-                .font(.caption2)
+                .paneFont(.caption2)
             }
         }
         .padding(.horizontal, Spacing.large)
@@ -594,8 +603,8 @@ struct DraftEditorView: View {
         case .running(let action):
             VStack(spacing: Spacing.large) {
                 ProgressView()
-                Text("\(action.label) in progress…").font(.headline)
-                Text(action.description).font(.caption).foregroundStyle(.secondary)
+                Text("\(action.label) in progress…").paneFont(.headline)
+                Text(action.description).paneFont(.caption).foregroundStyle(.secondary)
                 Button("Cancel") { model.dismissAssist() }
             }
             .padding(Spacing.xxxlarge)
@@ -603,8 +612,8 @@ struct DraftEditorView: View {
         case .error(let msg):
             VStack(alignment: .leading, spacing: Spacing.medium) {
                 Label("Assist failed", systemImage: "exclamationmark.triangle")
-                    .font(.headline)
-                Text(msg).font(.caption).foregroundStyle(.secondary)
+                    .paneFont(.headline)
+                Text(msg).paneFont(.caption).foregroundStyle(.secondary)
                 HStack {
                     Spacer()
                     Button("Dismiss") { model.dismissAssist() }
@@ -616,14 +625,14 @@ struct DraftEditorView: View {
         case .ready(let action, let selection, let suggestion):
             VStack(alignment: .leading, spacing: Spacing.medium) {
                 HStack {
-                    Label(action.label, systemImage: "sparkles").font(.headline)
+                    Label(action.label, systemImage: "sparkles").paneFont(.headline)
                     Spacer()
                 }
-                Text(action.description).font(.caption).foregroundStyle(.secondary)
+                Text(action.description).paneFont(.caption).foregroundStyle(.secondary)
                 Divider()
                 ScrollView {
                     Text(suggestion)
-                        .font(.system(.body, design: .default))
+                        .paneFont(.body, design: .default)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -664,7 +673,7 @@ struct DraftEditorView: View {
 
     private var linkSheet: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
-            Text("Insert link").font(.headline)
+            Text("Insert link").paneFont(.headline)
             TextField("https://…", text: $linkURLDraft)
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 360)

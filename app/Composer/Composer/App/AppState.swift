@@ -49,6 +49,7 @@ final class AppState: ObservableObject {
     }
 
     let api = APIClient()
+    let fontSizes = PaneFontSizes()
     let supervisor = BackendSupervisor()
     let draftsModel: DraftsModel
 

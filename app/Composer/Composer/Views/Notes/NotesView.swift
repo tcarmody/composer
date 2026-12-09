@@ -11,9 +11,11 @@ struct NotesView: View {
     var body: some View {
         NavigationSplitView {
             NotesListView(model: model)
+                .fontPane(.list)
                 .navigationSplitViewColumnWidth(min: 260, ideal: 300)
         } detail: {
             NoteEditorView(model: model)
+                .fontPane(.editor)
         }
         .searchable(text: $model.query, prompt: "Search notes")
         .focusedSceneValue(\.newItemAction, NewItemAction(title: "New Note") {

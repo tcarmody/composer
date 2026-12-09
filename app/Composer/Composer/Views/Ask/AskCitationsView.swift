@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AskCitationsView: View {
+    @Environment(\.paneFontScale) private var paneFontScale
     @ObservedObject var model: AskModel
     let onOpenSource: (Citation) -> Void
 
@@ -8,11 +9,11 @@ struct AskCitationsView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Sources")
-                    .font(.headline)
+                    .paneFont(.headline)
                 Spacer()
                 if !model.citations.isEmpty {
                     Text("\(model.citations.count)")
-                        .font(.caption)
+                        .paneFont(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, Spacing.small)
                         .padding(.vertical, Spacing.tight)
@@ -37,10 +38,10 @@ struct AskCitationsView: View {
                 Divider()
                 HStack(spacing: Spacing.xsmall) {
                     Image(systemName: model.vectorSearchUsed ? "circle.fill" : "circle")
-                        .font(.system(size: 7))
+                        .font(.system(size: 7 * paneFontScale))
                         .foregroundStyle(model.vectorSearchUsed ? .green : .secondary)
                     Text(model.vectorSearchUsed ? "Hybrid search" : "BM25 only")
-                        .font(.caption)
+                        .paneFont(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
                 }
@@ -70,32 +71,32 @@ private struct CitationRow: View {
         VStack(alignment: .leading, spacing: Spacing.xsmall) {
             HStack(spacing: Spacing.small) {
                 Text("[\(citation.index)]")
-                    .font(.caption.monospaced().weight(.semibold))
+                    .paneFont(.caption, weight: .semibold, design: .monospaced)
                     .foregroundStyle(Color.accentColor)
                 Image(systemName: icon)
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 Text(citation.sourceTitle ?? "Untitled")
-                    .font(.callout.weight(.semibold))
+                    .paneFont(.callout, weight: .semibold)
                     .lineLimit(2)
                 Spacer(minLength: 4)
                 Button(action: onOpen) {
                     Image(systemName: "arrow.up.right.square")
-                        .font(.caption)
+                        .paneFont(.caption)
                 }
                 .buttonStyle(.borderless)
                 .help("Open source")
                 .accessibilityLabel("Open source")
             }
             Text(citation.snippet)
-                .font(.caption)
+                .paneFont(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(4)
             if let url = citation.sourceURL, let parsed = URL(string: url) {
                 Link(destination: parsed) {
                     Text(displayURL(url))
-                        .font(.caption2)
+                        .paneFont(.caption2)
                         .foregroundStyle(Color.accentColor)
                         .lineLimit(1)
                 }

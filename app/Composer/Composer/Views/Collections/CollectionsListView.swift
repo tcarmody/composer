@@ -24,7 +24,7 @@ struct CollectionsListView: View {
 
     private var newCollectionSheet: some View {
         VStack(alignment: .leading, spacing: Spacing.medium) {
-            Text("New collection").font(.headline)
+            Text("New collection").paneFont(.headline)
             TextField("Collection name", text: $newName)
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 320)
@@ -51,7 +51,7 @@ struct CollectionsListView: View {
             DelayedProgressView()
         case .error(let msg):
             Text("Failed to load: \(msg)")
-                .font(.caption)
+                .paneFont(.caption)
                 .foregroundStyle(.red)
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -70,9 +70,9 @@ struct CollectionsListView: View {
                 )) {
                     ForEach(filtered) { c in
                         VStack(alignment: .leading, spacing: Spacing.tight) {
-                            Text(c.name).font(typeface.rowTitle)
+                            Text(c.name).paneTypeface(size: 13, weight: .medium)
                             Text("\(c.memberCount) item\(c.memberCount == 1 ? "" : "s")")
-                                .font(.caption)
+                                .paneFont(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         .padding(.vertical, density.verticalPadding)

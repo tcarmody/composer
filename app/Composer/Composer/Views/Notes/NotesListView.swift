@@ -24,7 +24,7 @@ struct NotesListView: View {
             DelayedProgressView()
         case .error(let msg):
             Text("Failed to load: \(msg)")
-                .font(.caption)
+                .paneFont(.caption)
                 .foregroundStyle(.red)
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -68,16 +68,16 @@ private struct NoteRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xsmall) {
             Text(displayTitle)
-                .font(typeface.rowTitle)
+                .paneTypeface(size: 13, weight: .medium)
                 .lineLimit(1)
             if density.showSummaryPreview, !previewBody.isEmpty {
                 Text(previewBody)
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
             }
             Text(BackendDate.dateTime(note.updatedAt))
-                .font(.caption2)
+                .paneFont(.caption2)
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, density.verticalPadding)

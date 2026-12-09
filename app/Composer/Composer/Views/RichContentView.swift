@@ -3,6 +3,7 @@ import SwiftUI
 
 struct RichContentView: NSViewRepresentable {
     @Environment(\.composerTheme) private var theme
+    @Environment(\.paneFontScale) private var scale
     let content: String
     var hasCurrentDraft: Bool = false
     var onQuote: ((QuoteKind, String) -> Void)? = nil
@@ -33,7 +34,7 @@ struct RichContentView: NSViewRepresentable {
         if themeChanged {
             applyTheme(to: tv)
         }
-        if tv.lastRenderedContent != content || themeChanged {
+        if tv.lastRenderedContent != content || themeChanged || tv.lastRenderedScale != scale {
             render(into: tv)
         }
     }
@@ -49,7 +50,9 @@ struct RichContentView: NSViewRepresentable {
     private func render(into tv: IntrinsicTextView) {
         let attr = RichContentRenderer.render(content)
             .applying(textColor: NSColor(theme.textColor))
+            .scalingFonts(by: scale)
         tv.textStorage?.setAttributedString(attr)
+        tv.lastRenderedScale = scale
         tv.lastRenderedContent = content
         tv.lastRenderedTheme = theme
         tv.invalidateIntrinsicContentSize()
@@ -72,6 +75,7 @@ private extension NSAttributedString {
 final class IntrinsicTextView: NSTextView {
     var lastRenderedContent: String?
     var lastRenderedTheme: AppTheme?
+    var lastRenderedScale: CGFloat = 1
     var onQuote: ((QuoteKind, String) -> Void)?
     var hasCurrentDraft: Bool = false
 

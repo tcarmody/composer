@@ -7,6 +7,7 @@ struct DraftSidePanelView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+                .fontPane(.sidePanel)
             Divider()
             content
         }
@@ -30,7 +31,7 @@ struct DraftSidePanelView: View {
             Image(systemName: "doc.text")
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            Text("Draft").font(.headline)
+            Text("Draft").paneFont(.headline)
 
             if case .loaded(let drafts) = model.listState, !drafts.isEmpty {
                 let sorted = sortedDrafts(drafts)
@@ -99,6 +100,7 @@ struct DraftSidePanelView: View {
         }
         // Greedy on purpose — see AskCitationsView.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .fontPane(.sidePanel)
     }
 
     private func sortedDrafts(_ drafts: [Draft]) -> [Draft] {

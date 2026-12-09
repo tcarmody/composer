@@ -23,7 +23,7 @@ struct FactCheckPanel: View {
                     if model.factCheckClaims.isEmpty,
                        case .done = model.factCheckPhase {
                         Text("No verifiable claims found in this passage.")
-                            .font(.caption)
+                            .paneFont(.caption)
                             .foregroundStyle(.secondary)
                             .padding(Spacing.medium)
                     }
@@ -32,7 +32,7 @@ struct FactCheckPanel: View {
                         HStack(spacing: Spacing.small) {
                             ProgressView().controlSize(.small)
                             Text("Looking for verifiable claims…")
-                                .font(.caption)
+                                .paneFont(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         .padding(Spacing.medium)
@@ -55,9 +55,9 @@ struct FactCheckPanel: View {
     private var header: some View {
         HStack(spacing: Spacing.medium) {
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text("Fact-check").font(.headline)
+                Text("Fact-check").paneFont(.headline)
                 Text(statusText)
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -95,7 +95,7 @@ struct FactCheckPanel: View {
 
     private func errorBanner(_ message: String) -> some View {
         Text(message)
-            .font(.caption)
+            .paneFont(.caption)
             .foregroundStyle(StatusTone.negative.accent)
             .padding(Spacing.medium)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -105,6 +105,7 @@ struct FactCheckPanel: View {
 }
 
 private struct ClaimRow: View {
+    @Environment(\.paneFontScale) private var paneFontScale
     @Environment(\.colorScheme) private var scheme
     let claim: FactCheckClaimState
     let onLocate: () -> Void
@@ -117,7 +118,7 @@ private struct ClaimRow: View {
             HStack(alignment: .top, spacing: Spacing.small) {
                 badge
                 Text("\u{201C}\(claim.claim)\u{201D}")
-                    .font(.callout)
+                    .paneFont(.callout)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
@@ -132,17 +133,17 @@ private struct ClaimRow: View {
             case .pending:
                 HStack(spacing: Spacing.small) {
                     ProgressView().controlSize(.small)
-                    Text("Searching the web…").font(.caption).foregroundStyle(.secondary)
+                    Text("Searching the web…").paneFont(.caption).foregroundStyle(.secondary)
                 }
             case .failed(let msg):
                 Text(msg)
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.red)
                     .textSelection(.enabled)
             case .verified:
                 if !claim.explanation.isEmpty {
                     Text(claim.explanation)
-                        .font(.caption)
+                        .paneFont(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
@@ -160,13 +161,13 @@ private struct ClaimRow: View {
                                     }
                                 } label: {
                                     Text(source.title)
-                                        .font(.caption)
+                                        .paneFont(.caption)
                                         .lineLimit(1)
                                 }
                                 .buttonStyle(.link)
                                 if let snippet = source.snippet {
                                     Text(snippet)
-                                        .font(.caption2)
+                                        .paneFont(.caption2)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(2)
                                         .textSelection(.enabled)
@@ -194,7 +195,7 @@ private struct ClaimRow: View {
             VStack(alignment: .leading, spacing: Spacing.xsmall) {
                 HStack(spacing: Spacing.small) {
                     Text("Suggested correction")
-                        .font(.caption2.bold())
+                        .paneFont(.caption2, weight: .bold)
                         .foregroundStyle(.orange)
                     Spacer()
                     Button {
@@ -210,7 +211,7 @@ private struct ClaimRow: View {
                     .help("Copy correction to clipboard")
                     if claim.applied {
                         Label("Applied", systemImage: "checkmark")
-                            .font(.caption2)
+                            .paneFont(.caption2)
                             .foregroundStyle(.green)
                             .labelStyle(.titleAndIcon)
                     } else {
@@ -225,12 +226,12 @@ private struct ClaimRow: View {
                     }
                 }
                 Text(correction)
-                    .font(.caption)
+                    .paneFont(.caption)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                 if applyFailed {
                     Text("Couldn’t find the claim text in the draft. Edit it manually or copy.")
-                        .font(.caption2)
+                        .paneFont(.caption2)
                         .foregroundStyle(.red)
                 }
             }
@@ -241,8 +242,8 @@ private struct ClaimRow: View {
         let style = badgeStyle
         return Image(systemName: style.symbol)
             .foregroundStyle(style.tone.accent)
-            .font(.system(size: 14))
-            .frame(width: 16, height: 16)
+            .font(.system(size: 14 * paneFontScale))
+            .frame(width: 16 * paneFontScale, height: 16 * paneFontScale)
             .padding(.top, Spacing.tight)
     }
 

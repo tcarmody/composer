@@ -9,6 +9,7 @@ struct DraftsView: View {
         let model = app.draftsModel
         NavigationSplitView {
             DraftsListView(model: model)
+                .fontPane(.list)
                 .navigationSplitViewColumnWidth(min: 260, ideal: 300)
         } detail: {
             DraftEditorView(model: model)

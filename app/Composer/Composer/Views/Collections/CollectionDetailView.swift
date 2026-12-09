@@ -90,12 +90,12 @@ struct CollectionDetailView: View {
 
     private func header(_ collection: Collection) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xsmall) {
-            Text(collection.name).font(.title2).bold()
+            Text(collection.name).paneFont(.title2).bold()
             if let desc = collection.description, !desc.isEmpty {
-                Text(desc).font(.subheadline).foregroundStyle(.secondary)
+                Text(desc).paneFont(.subheadline).foregroundStyle(.secondary)
             }
             Text("\(collection.memberCount) item\(collection.memberCount == 1 ? "" : "s")")
-                .font(.caption)
+                .paneFont(.caption)
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -146,7 +146,7 @@ private struct OutlineNodeRow: View {
         HStack(alignment: .top, spacing: Spacing.medium) {
             VStack(alignment: .leading, spacing: Spacing.xsmall) {
                 Text(kindLabel)
-                    .font(.caption2).bold()
+                    .paneFont(.caption2).bold()
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
                 content
@@ -180,10 +180,10 @@ private struct OutlineNodeRow: View {
         if node.memberType == .item, let item = node.item {
             VStack(alignment: .leading, spacing: Spacing.xsmall) {
                 Text(item.title ?? "(untitled)")
-                    .font(typeface.rowTitle)
+                    .paneTypeface(size: 13, weight: .medium)
                 if let summary = item.summary, !summary.isEmpty {
                     Text(summary)
-                        .font(.caption)
+                        .paneFont(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
@@ -191,12 +191,12 @@ private struct OutlineNodeRow: View {
         } else if node.memberType == .note, let note = node.note {
             VStack(alignment: .leading, spacing: Spacing.xsmall) {
                 if let title = note.title, !title.isEmpty {
-                    Text(title).font(typeface.rowTitle)
+                    Text(title).paneTypeface(size: 13, weight: .medium)
                 }
                 RichContentView(content: note.body, hasCurrentDraft: app.hasCurrentDraft)
             }
         } else {
-            Text("Unknown member").font(.caption).foregroundStyle(.secondary)
+            Text("Unknown member").paneFont(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -208,16 +208,16 @@ private struct InlineNoteComposer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             Text("Add inline note")
-                .font(.caption).bold()
+                .paneFont(.caption).bold()
                 .foregroundStyle(.secondary)
                 .textCase(.uppercase)
             TextEditor(text: $text)
-                .font(.body)
+                .paneFont(.body)
                 .frame(minHeight: 60, maxHeight: 100)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
             HStack {
                 Text("⌘-Return to submit")
-                    .font(.caption2)
+                    .paneFont(.caption2)
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button("Add note") { submit() }

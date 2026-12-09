@@ -21,10 +21,12 @@ struct AskView: View {
             }
             .frame(minWidth: 420, maxHeight: .infinity)
             .composerSurface(.reading)
+            .fontPane(.editor)
 
             AskCitationsView(model: model, onOpenSource: openSource)
                 .frame(minWidth: 260, idealWidth: 320, maxHeight: .infinity)
                 .composerSurface(.chrome)
+                .fontPane(.sidePanel)
         }
         .focusedSceneValue(\.refreshAction, RefreshAction {
             model.reset()

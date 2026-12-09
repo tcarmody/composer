@@ -32,7 +32,7 @@ struct StylePanel: View {
                         HStack(spacing: Spacing.small) {
                             ProgressView().controlSize(.small)
                             Text("Saving and reading the draft…")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .paneFont(.caption).foregroundStyle(.secondary)
                         }
                         .padding(Spacing.medium)
                     }
@@ -54,9 +54,9 @@ struct StylePanel: View {
     private var header: some View {
         HStack(spacing: Spacing.medium) {
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text("Style").font(.headline)
+                Text("Style").paneFont(.headline)
                 Text(statusText)
-                    .font(.caption)
+                    .paneFont(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -122,7 +122,7 @@ struct StylePanel: View {
         return HStack(spacing: Spacing.small) {
             if model.styleBusy { ProgressView().controlSize(.small) }
             Text(count == 0 ? "Nothing to apply" : "\(count) change\(count == 1 ? "" : "s") to apply")
-                .font(.caption)
+                .paneFont(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
             Button("Apply to Draft") { model.applyStyleCheck() }
@@ -168,7 +168,7 @@ struct StylePanel: View {
 
     private func banner(_ text: String, tone: StatusTone) -> some View {
         Text(text)
-            .font(.caption)
+            .paneFont(.caption)
             .foregroundStyle(tone == .neutral ? Color.secondary : tone.accent)
             .padding(Spacing.medium)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -181,13 +181,13 @@ struct StylePanel: View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             Text("Read as a \(check.genre.label)"
                  + (check.plan.map { " with \($0.label)" } ?? "") + ".")
-                .font(.caption)
+                .paneFont(.caption)
                 .foregroundStyle(.secondary)
             if check.reading.isRunning {
                 HStack(spacing: Spacing.small) {
                     ProgressView().controlSize(.small)
                     Text(waiting(check.reading))
-                        .font(.caption)
+                        .paneFont(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -214,16 +214,16 @@ struct StylePanel: View {
                 HStack(spacing: Spacing.small) {
                     ProgressView().controlSize(.small)
                     Text("Rewriting the sections to accord with each other…")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .paneFont(.caption).foregroundStyle(.secondary)
                 }
             } else {
                 if rw.state == "done" {
                     Text(rw.sections == 0 ? "No section needed rewriting."
                          : "\(rw.sections) section\(rw.sections == 1 ? "" : "s") rewritten; each is a flag below.")
-                        .font(.caption)
+                        .paneFont(.caption)
                     ForEach(rw.accordAfter, id: \.self) { d in
                         Text("Still out of accord: \(d.section) — \(d.problem)")
-                            .font(.caption2).foregroundStyle(.secondary)
+                            .paneFont(.caption2).foregroundStyle(.secondary)
                     }
                 }
                 Button(rw.state == "idle" ? "Rewrite the Sections" : "Rewrite Them Again") {
@@ -247,7 +247,7 @@ struct StylePanel: View {
         DisclosureGroup(isExpanded: $showFixes) {
             VStack(alignment: .leading, spacing: Spacing.xsmall) {
                 if check.fixes.isEmpty {
-                    Text("None.").font(.caption).foregroundStyle(.secondary)
+                    Text("None.").paneFont(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(check.fixes) { fix in
                     FixRow(fix: fix,
@@ -259,7 +259,7 @@ struct StylePanel: View {
             .padding(.top, Spacing.xsmall)
         } label: {
             Text("Fixes made without asking (\(check.fixes.count))")
-                .font(.subheadline.bold())
+                .paneFont(.subheadline, weight: .bold)
         }
     }
 
@@ -267,10 +267,10 @@ struct StylePanel: View {
 
     private func flagsBlock(_ check: StyleCheck) -> some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
-            Text("Flags (\(check.flags.count))").font(.subheadline.bold())
+            Text("Flags (\(check.flags.count))").paneFont(.subheadline, weight: .bold)
             if check.flags.isEmpty {
                 Text(check.reading.isRunning ? "None yet." : "Nothing to decide.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .paneFont(.caption).foregroundStyle(.secondary)
             }
             ForEach(Array(check.flags.enumerated()), id: \.element.id) { index, flag in
                 FlagRow(
@@ -289,13 +289,13 @@ struct StylePanel: View {
     private var notAppliedBlock: some View {
         if !model.styleNotApplied.isEmpty {
             VStack(alignment: .leading, spacing: Spacing.xsmall) {
-                Text("Make these by hand").font(.subheadline.bold())
+                Text("Make these by hand").paneFont(.subheadline, weight: .bold)
                 Text("They would have cut a bold, italic or code run in two, so they weren't written.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .paneFont(.caption).foregroundStyle(.secondary)
                 ForEach(model.styleNotApplied, id: \.self) { item in
                     VStack(alignment: .leading, spacing: Spacing.tight) {
-                        Text(item.was).strikethrough().font(.caption)
-                        Text(item.now.isEmpty ? "(cut)" : item.now).font(.caption)
+                        Text(item.was).strikethrough().paneFont(.caption)
+                        Text(item.now.isEmpty ? "(cut)" : item.now).paneFont(.caption)
                             .foregroundStyle(StatusTone.positive.accent)
                     }
                     .textSelection(.enabled)
@@ -319,12 +319,12 @@ private struct FixRow: View {
                 HStack(spacing: Spacing.xsmall) {
                     Text(fix.before).strikethrough()
                         .foregroundStyle(StatusTone.negative.accent)
-                    Image(systemName: "arrow.right").font(.caption2)
+                    Image(systemName: "arrow.right").paneFont(.caption2)
                     Text(fix.after).foregroundStyle(StatusTone.positive.accent)
                 }
-                .font(.caption)
+                .paneFont(.caption)
                 .opacity(fix.reverted ? 0.45 : 1)
-                Text(fix.why).font(.caption2).foregroundStyle(.secondary)
+                Text(fix.why).paneFont(.caption2).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
@@ -355,14 +355,15 @@ private struct FlagRow: View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             HStack(alignment: .top, spacing: Spacing.small) {
                 Text("\(number)")
-                    .font(.caption.bold().monospacedDigit())
+                    .paneFont(.caption, weight: .bold)
+                    .monospacedDigit()
                     .frame(minWidth: 16)
                 VStack(alignment: .leading, spacing: Spacing.tight) {
                     if let location = flag.location, !location.isEmpty {
-                        Text(location).font(.caption2.bold()).foregroundStyle(.secondary)
+                        Text(location).paneFont(.caption2, weight: .bold).foregroundStyle(.secondary)
                     }
                     Text(flag.why)
-                        .font(.callout)
+                        .paneFont(.callout)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                 }
@@ -375,13 +376,13 @@ private struct FlagRow: View {
             }
             change
             if let note = flag.note, !note.isEmpty {
-                Text(note).font(.caption2).foregroundStyle(.secondary)
+                Text(note).paneFont(.caption2).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
             if editing {
                 TextEditor(text: $editText)
-                    .font(.callout)
+                    .paneFont(.callout)
                     .frame(minHeight: 60, maxHeight: 160)
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
                 HStack {
@@ -413,24 +414,24 @@ private struct FlagRow: View {
     private var change: some View {
         if flag.isSectionRewrite {
             Text(flag.wording)
-                .font(.caption)
+                .paneFont(.caption)
                 .lineLimit(8)
                 .foregroundStyle(StatusTone.positive.accent)
                 .textSelection(.enabled)
         } else if flag.deletion && flag.status != "edited" {
-            Text(flag.passage).strikethrough().font(.caption)
+            Text(flag.passage).strikethrough().paneFont(.caption)
                 .foregroundStyle(StatusTone.negative.accent)
-            Text("Cut this.").font(.caption2).foregroundStyle(.secondary)
+            Text("Cut this.").paneFont(.caption2).foregroundStyle(.secondary)
         } else if flag.hasSuggestion || flag.status == "edited" {
             VStack(alignment: .leading, spacing: Spacing.tight) {
-                Text(flag.passage).strikethrough().font(.caption)
+                Text(flag.passage).strikethrough().paneFont(.caption)
                     .foregroundStyle(StatusTone.negative.accent)
-                Text(flag.wording).font(.caption)
+                Text(flag.wording).paneFont(.caption)
                     .foregroundStyle(StatusTone.positive.accent)
             }
             .textSelection(.enabled)
         } else {
-            Text("\u{201C}\(flag.passage)\u{201D}").font(.caption).foregroundStyle(.secondary)
+            Text("\u{201C}\(flag.passage)\u{201D}").paneFont(.caption).foregroundStyle(.secondary)
                 .textSelection(.enabled)
         }
     }
@@ -457,7 +458,7 @@ private struct FlagRow: View {
             } else {
                 Text(flag.isTaken ? (flag.status == "edited" ? "Your wording" : "Accepted")
                      : (flag.settledBy ?? 0) > 0 ? "Made by flag \(flag.settledBy!)" : "Rejected")
-                    .font(.caption2)
+                    .paneFont(.caption2)
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button("Undo") { onDecide(.reopen, nil) }

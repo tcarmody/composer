@@ -14,9 +14,11 @@ struct LibraryView: View {
     var body: some View {
         NavigationSplitView {
             ItemListView(model: model)
+                .fontPane(.list)
                 .navigationSplitViewColumnWidth(min: 320, ideal: 380)
         } detail: {
             ItemDetailView(model: model)
+                .fontPane(.editor)
         }
         .searchable(text: $model.query, prompt: "Search items")
         .searchScopes($scope, activation: .onSearchPresentation) {

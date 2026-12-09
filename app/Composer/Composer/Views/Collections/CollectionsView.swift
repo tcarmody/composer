@@ -11,9 +11,11 @@ struct CollectionsView: View {
     var body: some View {
         NavigationSplitView {
             CollectionsListView(model: model)
+                .fontPane(.list)
                 .navigationSplitViewColumnWidth(min: 260, ideal: 300)
         } detail: {
             CollectionDetailView(model: model)
+                .fontPane(.editor)
         }
         .searchable(text: $model.query, prompt: "Search collections")
         .focusedSceneValue(\.newItemAction, NewItemAction(title: "New Collection") {

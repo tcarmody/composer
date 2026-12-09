@@ -37,7 +37,7 @@ struct AskTranscriptView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(Spacing.large)
-                .font(typeface.readingBody)
+                .paneTypeface(size: 14)
             }
             .onChange(of: model.turns.last?.answer) { _, _ in
                 withAnimation(.linear(duration: 0.1)) {
@@ -116,7 +116,7 @@ private struct AnswerBubble: View {
             if text.isEmpty, case .streaming = state {
                 HStack(spacing: Spacing.small) {
                     ProgressView().controlSize(.small)
-                    Text("Searching…").foregroundStyle(.secondary).font(.callout)
+                    Text("Searching…").foregroundStyle(.secondary).paneFont(.callout)
                 }
                 .padding(.vertical, Spacing.xsmall)
             } else {
@@ -129,7 +129,7 @@ private struct AnswerBubble: View {
 
             if case .error(let message) = state {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout)
+                    .paneFont(.callout)
                     .foregroundStyle(.red)
                     .padding(.top, Spacing.xsmall)
             }
@@ -142,6 +142,7 @@ private struct AnswerText: View {
     let text: String
     let citationIndices: Set<Int>
     let onCitationTap: (Int) -> Void
+    @Environment(\.paneFontScale) private var paneFontScale
 
     var body: some View {
         Text(attributed)
@@ -168,7 +169,9 @@ private struct AnswerText: View {
                 .compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
             guard let first = numbers.first, citationIndices.contains(first) else { continue }
             result[attrRange].foregroundColor = .accentColor
-            result[attrRange].font = .body.weight(.medium)
+            result[attrRange].font = paneFontScale == 1
+                ? .body.weight(.medium)
+                : .system(size: Font.TextStyle.body.macPointSize * paneFontScale, weight: .medium)
             if let url = URL(string: "composer-cite://\(first)") {
                 result[attrRange].link = url
             }
