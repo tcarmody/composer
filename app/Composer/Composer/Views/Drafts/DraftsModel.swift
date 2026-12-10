@@ -66,6 +66,8 @@ final class DraftsModel: ObservableObject {
     @Published var sources: [DraftSource] = []
     @Published var factCheckPhase: FactCheckPhase = .idle
     @Published var factCheckClaims: [FactCheckClaimState] = []
+    /// Where the fact-checked passage starts in the editor's text
+    var factCheckBase = 0
     // Style check: see DraftsModel+Style.swift
     @Published var stylePhase: StylePhase = .idle
     @Published var styleCheck: StyleCheck?
@@ -76,6 +78,10 @@ final class DraftsModel: ObservableObject {
     var styleTask: Task<Void, Never>?
     /// The Markdown the check read. An edit since makes it stale: its positions no longer fit.
     var styleCheckedMarkdown: String?
+    // Spelling and grammar, shown in the Style panel: see DraftsModel+Style.swift
+    @Published var proofIssues: [ProofIssue] = []
+    @Published var proofChecked = false
+    var proofIgnored: Set<String> = []
     @Published var pendingDelete: Draft?
 
     let api: APIClient
@@ -319,10 +325,13 @@ final class DraftsModel: ObservableObject {
         assistState = .idle
     }
 
-    func startFactCheck(selection: String?) {
+    /// `selectionLocation` is where the selection starts in the editor, so the claims' offsets
+    /// in it can be read as positions in the whole draft.
+    func startFactCheck(selection: String?, selectionLocation: Int = 0) {
         guard case .editing(let draft, _, _) = editorState else { return }
         factCheckTask?.cancel()
         factCheckClaims = []
+        factCheckBase = selection == nil ? 0 : selectionLocation
         factCheckPhase = .extracting(selection: selection)
         let stream = api.streamFactCheck(draftId: draft.id, selection: selection)
         factCheckTask = Task { [weak self] in
@@ -362,6 +371,7 @@ final class DraftsModel: ObservableObject {
                     id: c.id,
                     claim: c.claim,
                     kind: c.kind,
+                    offset: c.offset.map { factCheckBase + $0 },
                     status: .pending,
                     verdict: nil
                 )

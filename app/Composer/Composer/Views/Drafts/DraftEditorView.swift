@@ -208,7 +208,8 @@ struct DraftEditorView: View {
             }
             if !model.isStyleIdle {
                 Divider()
-                StylePanel(model: model, onLocate: locateStylePassage)
+                StylePanel(model: model, onLocate: locateStylePassage,
+                           onShowProof: showProofIssue, onFixProof: fixProofIssue)
                     .fontPane(.sidePanel)
             }
         }
@@ -225,7 +226,7 @@ struct DraftEditorView: View {
            let storage = commands.store.textView?.textStorage {
             let captured = storage.attributedSubstring(from: range).string
             items.append(ClosureMenuItem(title: "Fact-check selection") { [weak model] in
-                model?.startFactCheck(selection: captured)
+                model?.startFactCheck(selection: captured, selectionLocation: range.location)
             })
         }
         items.append(ClosureMenuItem(title: "Fact-check entire draft") { [weak model] in
@@ -234,11 +235,9 @@ struct DraftEditorView: View {
         return items
     }
 
-    private func locateClaim(_ claim: String) {
+    private func locateClaim(_ claim: FactCheckClaimState) {
         guard let tv = commands.store.textView else { return }
-        let haystack = tv.string as NSString
-        let found = haystack.range(of: claim)
-        guard found.location != NSNotFound else {
+        guard let found = CorrectionSplice.locate(claim.claim, in: tv.string, near: claim.offset) else {
             NSSound.beep()
             return
         }
@@ -272,25 +271,83 @@ struct DraftEditorView: View {
         tv.scrollRangeToVisible(found)
     }
 
+    /// Put the claim's correction into the draft. Only the words that change are replaced, and
+    /// the correction's edges are fitted to the copy around the claim (see CorrectionSplice).
     private func applyCorrection(_ claim: FactCheckClaimState) -> Bool {
         guard let correction = claim.suggestedCorrection,
               let tv = commands.store.textView,
               let storage = tv.textStorage else { return false }
-        let found = (tv.string as NSString).range(of: claim.claim)
-        guard found.location != NSNotFound else {
+        let text = tv.string
+        guard let found = CorrectionSplice.locate(claim.claim, in: text, near: claim.offset) else {
             NSSound.beep()
             return false
         }
-        let baseAttrs = storage.attributes(at: found.location, effectiveRange: nil)
-        let replacement = NSAttributedString(string: correction, attributes: baseAttrs)
-        storage.replaceCharacters(in: found, with: replacement)
-        let newRange = NSRange(location: found.location, length: (correction as NSString).length)
+        guard let edit = CorrectionSplice.edit(replacing: found, with: correction, in: text) else {
+            // The draft already says this.
+            model.markClaimApplied(claim.id)
+            return true
+        }
+        // The new words take the formatting of the text they replace, or of the text just before
+        // an insertion.
+        let attrAt = edit.range.length > 0
+            ? edit.range.location
+            : max(0, min(edit.range.location - 1, storage.length - 1))
+        let baseAttrs = storage.length > 0 ? storage.attributes(at: attrAt, effectiveRange: nil) : [:]
+        guard tv.shouldChangeText(in: edit.range, replacementString: edit.replacement) else { return false }
+        storage.replaceCharacters(in: edit.range,
+                                  with: NSAttributedString(string: edit.replacement, attributes: baseAttrs))
         tv.didChangeText()
+        let newRange = NSRange(location: edit.range.location, length: (edit.replacement as NSString).length)
         tv.setSelectedRange(newRange)
         tv.scrollRangeToVisible(newRange)
         model.editorAttributed = NSAttributedString(attributedString: storage)
         model.markClaimApplied(claim.id)
+        if model.proofChecked { model.proofread() }
         return true
+    }
+
+    /// Where a spelling or grammar finding is now. The draft may have changed since the check,
+    /// so a position that no longer holds what was found is checked again.
+    private func liveRange(of issue: ProofIssue) -> NSRange? {
+        guard let tv = commands.store.textView else { return nil }
+        let ns = tv.string as NSString
+        if NSMaxRange(issue.range) <= ns.length, ns.substring(with: issue.range) == issue.found {
+            return issue.range
+        }
+        model.proofread()
+        if let again = model.proofIssues.first(where: { $0.kind == issue.kind && $0.found == issue.found }) {
+            return again.range
+        }
+        return nil
+    }
+
+    private func showProofIssue(_ issue: ProofIssue) {
+        guard let tv = commands.store.textView, let range = liveRange(of: issue) else {
+            NSSound.beep()
+            return
+        }
+        tv.window?.makeFirstResponder(tv)
+        tv.setSelectedRange(range)
+        tv.scrollRangeToVisible(range)
+    }
+
+    private func fixProofIssue(_ issue: ProofIssue) {
+        guard let fix = issue.suggestion,
+              let tv = commands.store.textView,
+              let storage = tv.textStorage,
+              let range = liveRange(of: issue),
+              tv.shouldChangeText(in: range, replacementString: fix) else {
+            NSSound.beep()
+            return
+        }
+        let attrs = storage.attributes(at: range.location, effectiveRange: nil)
+        storage.replaceCharacters(in: range, with: NSAttributedString(string: fix, attributes: attrs))
+        tv.didChangeText()
+        let newRange = NSRange(location: range.location, length: (fix as NSString).length)
+        tv.setSelectedRange(newRange)
+        tv.scrollRangeToVisible(newRange)
+        model.editorAttributed = NSAttributedString(attributedString: storage)
+        model.proofread()
     }
 
     private var hasSelection: Bool {
@@ -305,7 +362,8 @@ struct DraftEditorView: View {
            tv.selectedRange().length > 0 {
             selectionText = storage.attributedSubstring(from: tv.selectedRange()).string
         }
-        model.startFactCheck(selection: selectionText)
+        model.startFactCheck(selection: selectionText,
+                             selectionLocation: commands.store.textView?.selectedRange().location ?? 0)
     }
 
     @ViewBuilder

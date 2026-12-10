@@ -187,6 +187,18 @@ async def test_factcheck_extracts_then_verifies(fake_llm):
     assert verify["tools"][0]["max_uses"] == factcheck.VERIFY_MAX_SEARCHES
 
 
+def test_factcheck_locates_a_repeated_quote_after_the_claim_before_it():
+    # The same words twice: the second claim is the second occurrence, not the first, or the app
+    # would apply its correction to the wrong sentence.
+    passage = "Revenue rose 5%. Costs fell. Revenue rose 5%."
+    first = factcheck._locate("Revenue rose 5%", passage)
+    assert first == (0, 15)
+    second = factcheck._locate("Revenue rose 5%", passage, after=first[0] + first[1])
+    assert second == (passage.rindex("Revenue"), 15)
+    # A claim quoted out of order is still found.
+    assert factcheck._locate("Costs fell", passage, after=len(passage)) == (17, 10)
+
+
 async def test_factcheck_resumes_a_paused_turn(fake_llm):
     paused = message("Still searching", stop_reason="pause_turn")
     fake_llm.messages = [

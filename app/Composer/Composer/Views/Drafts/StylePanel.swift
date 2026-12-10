@@ -8,6 +8,8 @@ struct StylePanel: View {
     @ObservedObject var model: DraftsModel
     @Environment(\.colorScheme) private var scheme
     var onLocate: (String) -> Void
+    var onShowProof: (ProofIssue) -> Void = { _ in }
+    var onFixProof: (ProofIssue) -> Void = { _ in }
 
     @State private var showFixes = true
     @State private var chosenPlan: String = ""
@@ -20,6 +22,7 @@ struct StylePanel: View {
                 // Plain VStack, as in FactCheckPanel: a LazyVStack here can loop on relayout.
                 VStack(alignment: .leading, spacing: Spacing.small) {
                     banners
+                    proofBlock
                     if let check = model.styleCheck {
                         summary(check)
                         if check.genre.genre == "research summary" {
@@ -241,6 +244,39 @@ struct StylePanel: View {
         .cornerRadius(6)
     }
 
+    // MARK: - Spelling and grammar
+
+    @State private var showProof = true
+
+    @ViewBuilder
+    private var proofBlock: some View {
+        if model.proofChecked {
+            DisclosureGroup(isExpanded: $showProof) {
+                VStack(alignment: .leading, spacing: Spacing.xsmall) {
+                    if model.proofIssues.isEmpty {
+                        Text("Nothing found.").paneFont(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(model.proofIssues) { issue in
+                        ProofRow(issue: issue,
+                                 onShow: { onShowProof(issue) },
+                                 onFix: { onFixProof(issue) },
+                                 onIgnore: { model.ignoreProofIssue(issue) })
+                    }
+                }
+                .padding(.top, Spacing.xsmall)
+            } label: {
+                HStack {
+                    Text("Spelling and grammar (\(model.proofIssues.count))")
+                        .paneFont(.subheadline, weight: .bold)
+                    Spacer()
+                    Button { model.proofread() } label: { Image(systemName: "arrow.clockwise") }
+                        .buttonStyle(.borderless).controlSize(.small)
+                        .help("Check spelling and grammar again")
+                }
+            }
+        }
+    }
+
     // MARK: - Fixes
 
     private func fixesBlock(_ check: StyleCheck) -> some View {
@@ -306,6 +342,46 @@ struct StylePanel: View {
 }
 
 // MARK: - Rows
+
+private struct ProofRow: View {
+    let issue: ProofIssue
+    let onShow: () -> Void
+    let onFix: () -> Void
+    let onIgnore: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Spacing.small) {
+            VStack(alignment: .leading, spacing: Spacing.tight) {
+                HStack(spacing: Spacing.xsmall) {
+                    Text(Self.visible(issue.found)).strikethrough()
+                        .foregroundStyle(StatusTone.negative.accent)
+                    if let fix = issue.suggestion {
+                        Image(systemName: "arrow.right").paneFont(.caption2)
+                        Text(Self.visible(fix)).foregroundStyle(StatusTone.positive.accent)
+                    }
+                }
+                .paneFont(.caption)
+                Text("\(issue.kind.label). \(issue.message)")
+                    .paneFont(.caption2).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Button(action: onShow) { Image(systemName: "scope") }
+                .buttonStyle(.borderless).controlSize(.small)
+                .help("Find in the draft")
+            if issue.suggestion != nil {
+                Button("Fix", action: onFix).controlSize(.small)
+            }
+            Button("Ignore", action: onIgnore).controlSize(.small)
+        }
+        .padding(.vertical, Spacing.tight)
+    }
+
+    /// Spaces made visible, so "two spaces" reads as something.
+    private static func visible(_ s: String) -> String {
+        s.replacingOccurrences(of: " ", with: "\u{2423}")
+    }
+}
 
 private struct FixRow: View {
     let fix: StyleFix

@@ -32,6 +32,7 @@ extension DraftsModel {
         styleCheck = nil
         styleNotice = nil
         styleNotApplied = []
+        proofread()
         if stylePlans == nil { loadStylePlans() }
         styleTask = Task { [weak self] in
             guard let self else { return }
@@ -65,6 +66,8 @@ extension DraftsModel {
         styleNotApplied = []
         styleBusy = false
         styleCheckedMarkdown = nil
+        proofIssues = []
+        proofChecked = false
     }
 
     private func handleStyleEvent(_ event: StyleStreamEvent) {
@@ -160,6 +163,7 @@ extension DraftsModel {
             do {
                 let result = try await self.api.applyStyleCheck(draftId: draftId)
                 self.loadIntoEditor(result.draft)
+                self.proofread()
                 self.styleNotApplied = result.notApplied
                 self.styleCheckedMarkdown = nil
                 self.styleCheck = try? await self.api.getStyleCheck(draftId: draftId)
@@ -173,5 +177,26 @@ extension DraftsModel {
             }
             self.styleBusy = false
         }
+    }
+
+    // MARK: - Spelling and grammar
+
+    /// Check the editor's text for typos, grammar, and the marks a bad splice leaves (a doubled
+    /// word, a stray space, doubled punctuation). Runs in the app; see Proofreader.
+    func proofread() {
+        proofIssues = Proofreader.check(editorAttributed.string)
+            .filter { !proofIgnored.contains(Self.proofKey($0)) }
+        proofChecked = true
+    }
+
+    /// Leave this finding out of later checks. A spelling is ignored everywhere in the draft.
+    func ignoreProofIssue(_ issue: ProofIssue) {
+        proofIgnored.insert(Self.proofKey(issue))
+        if issue.kind == .spelling { Proofreader.ignore(issue.found) }
+        proofIssues.removeAll { Self.proofKey($0) == Self.proofKey(issue) }
+    }
+
+    private static func proofKey(_ issue: ProofIssue) -> String {
+        "\(issue.kind.rawValue):\(issue.found)"
     }
 }

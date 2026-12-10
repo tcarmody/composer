@@ -179,13 +179,16 @@ async def factcheck_events(
         return
 
     claims: list[FactCheckClaim] = []
+    after = 0
     for i, c in enumerate(raw_claims[:MAX_CLAIMS]):
         if not isinstance(c, dict):
             continue
         text = _as_str(c.get("claim"))
         if not text:
             continue
-        offset, length = _locate(text, passage)
+        offset, length = _locate(text, passage, after)
+        if offset is not None:
+            after = offset + length
         claims.append(
             FactCheckClaim(
                 id=f"c{i}",
@@ -414,10 +417,16 @@ def _extract_outermost(text: str, open_ch: str, close_ch: str) -> str | None:
     return text[start : end + 1]
 
 
-def _locate(claim: str, passage: str) -> tuple[int | None, int | None]:
+def _locate(claim: str, passage: str, after: int = 0) -> tuple[int | None, int | None]:
+    """Where the claim sits in the passage. Claims come back in reading order, so a quote that
+    appears more than once is the first occurrence at or after the previous claim's end; only
+    if there is none there is it looked for from the top. The app applies a correction at this
+    offset, so landing on an earlier occurrence would change the wrong sentence."""
     if not claim:
         return None, None
-    idx = passage.find(claim)
+    idx = passage.find(claim, after)
+    if idx < 0:
+        idx = passage.find(claim)
     if idx >= 0:
         return idx, len(claim)
     return None, None

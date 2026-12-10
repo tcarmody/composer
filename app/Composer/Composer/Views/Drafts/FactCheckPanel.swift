@@ -5,7 +5,7 @@ struct FactCheckPanel: View {
     @ObservedObject var model: DraftsModel
     @EnvironmentObject private var app: AppState
     @Environment(\.colorScheme) private var scheme
-    var onLocate: (String) -> Void
+    var onLocate: (FactCheckClaimState) -> Void
     var onApplyCorrection: (FactCheckClaimState) -> Bool
 
     var body: some View {
@@ -40,7 +40,7 @@ struct FactCheckPanel: View {
                     ForEach(model.factCheckClaims) { claim in
                         ClaimRow(
                             claim: claim,
-                            onLocate: { onLocate(claim.claim) },
+                            onLocate: { onLocate(claim) },
                             onApply: { onApplyCorrection(claim) }
                         )
                     }

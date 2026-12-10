@@ -120,6 +120,9 @@ struct FactCheckClaimState: Identifiable {
     let id: String
     let claim: String
     let kind: String?
+    /// Where the claim sits in the editor's text, roughly: the fact-checker's offset in the passage
+    /// it read, plus where that passage began. Used to pick the right occurrence of a repeated quote.
+    var offset: Int? = nil
     var status: Status
     var verdict: FactCheckVerdict?
     var explanation: String = ""
