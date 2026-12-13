@@ -113,9 +113,10 @@ models as well. `STYLE_PLAN` sets the default models (see `.env.example`).
 checks it gets: the menu beside Draft/Final sets it, and a draft compiled from a collection
 starts with the collection's (set in the collection's header). A new draft has none, and a
 draft without one isn't checked: nothing is read against The Batch's guide by default. Other
-has no house style, so no style checks. The style tool has a profile only for The Batch so
-far; Data Points and Andrew's letter are refused, with a note, until their guides are written
-(see the style tool's `PLANS.md`). The publication syncs with the draft. Changing it closes the
+has no house style, so no style checks. The Batch and Data Points can be checked; Data Points
+reads its own guide (`~/Documents/DL.AI Data Points Style Guide.md`) over The Batch's, and a
+machine without that file refuses Data Points drafts rather than check them half way. Andrew's
+letter is refused, with a note, until its guide is written (see the style tool's `PLANS.md`). The publication syncs with the draft. Changing it closes the
 open check; the next one reads against the new guide. The Rules view's figures are The Batch's
 (`/style/rules/stats?publication=`).
 
@@ -148,7 +149,7 @@ POST   /drafts/{id}/style/apply             write the accepted changes into the 
 The submodule is pinned to a release tag of the style tool. To update the checker:
 
 ```bash
-make style-update TAG=v0.3.0
+make style-update TAG=v0.4.0
 ```
 
 That checks out the tag, confirms it matches the version in style's `pyproject.toml`, relocks,

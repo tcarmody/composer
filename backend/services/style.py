@@ -224,15 +224,22 @@ OTHER_PUBLICATION = ("Style checks need a publication with a house style, and th
                      "set to Other.")
 
 
+def _has_guide(pid: str) -> bool:
+    from batchstyle import profiles
+
+    return profiles.load(pid).guide() is not None
+
+
 def publications() -> list[dict]:
-    """Each publication a draft can be for, and whether the checker can check it yet: it can
-    when it has a profile for it. Other never has style checks."""
+    """Each publication a draft can be for, and whether the checker can check it here: it can
+    when it has a profile for it and that profile's guide is on this machine. Other never has
+    style checks."""
     from batchstyle import profiles
 
     from ..schemas import PUBLICATION_NAMES
 
     have = set(profiles.available())
-    return [{"id": pid, "name": name, "checkable": pid in have}
+    return [{"id": pid, "name": name, "checkable": pid in have and _has_guide(pid)}
             for pid, name in PUBLICATION_NAMES.items()]
 
 
@@ -247,10 +254,15 @@ def profile_for(publication: str | None) -> str:
         raise StyleError(400, NO_PUBLICATION)
     if publication == "other":
         raise StyleError(400, OTHER_PUBLICATION)
+    name = PUBLICATION_NAMES.get(publication, publication)
     if publication not in profiles.available():
-        name = PUBLICATION_NAMES.get(publication, publication)
         raise StyleError(400, "The style checker can't check %s yet: its style guide hasn't "
                               "been written down." % name)
+    if not _has_guide(publication):
+        # Never read against another publication's guide, and never half-checked: the
+        # mechanical fixes alone would look like a passed check
+        raise StyleError(400, "The %s style guide isn't on this machine, so its drafts can't "
+                              "be style-checked here." % name)
     return publication
 
 
@@ -469,13 +481,18 @@ def rule_stats(publication: str = "the-batch") -> dict:
 
 def summary(draft) -> dict:
     """Where the draft's style check stands, for the Ready tab: `status` is one of
-    no_publication, not_applicable (Other), no_profile (no guide yet), never, stale, or
-    current, with the open flags and a sentence for the writer."""
+    no_publication, not_applicable (Other), no_profile (no guide written yet), no_guide (its
+    guide isn't on this machine), never, stale, or current, with the open flags and a sentence
+    for the writer."""
     try:
         profile = profile_for(draft.publication)
     except StyleError as e:
+        from batchstyle import profiles
+
         status = ("no_publication" if not draft.publication
-                  else "not_applicable" if draft.publication == "other" else "no_profile")
+                  else "not_applicable" if draft.publication == "other"
+                  else "no_guide" if draft.publication in profiles.available()
+                  else "no_profile")
         return {"status": status, "open": 0, "reason": e.message}
     try:
         check = _get(draft.id)
