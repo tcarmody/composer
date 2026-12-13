@@ -8,10 +8,13 @@ Streaming, per-claim fact-check, library first.
      library (the draft's linked sources first, then the rest of the library,
      by hybrid search) go to one Sonnet call as documents with citations on,
      so the finding points at exact passages. No tools.
-  3. **Web**: one Sonnet + web_search call per claim, as before. Every claim
-     gets it: the verdict is the web's, and the library's finding rides along
-     with its cited passages whenever the library had something to say. The
-     two run at the same time, so the library adds no wait.
+  3. **Web**: every claim gets it: the verdict is the web's, and the
+     library's finding rides along with its cited passages whenever the
+     library had something to say. The two run at the same time, so the
+     library adds no wait. With an Exa key, the claim is searched on Exa and
+     the top pages go to one Sonnet call as documents with citations on, like
+     the library's; without one, or if Exa fails or finds nothing, it's one
+     Sonnet + web_search call, as before.
 
 Claims are checked in parallel (capped by a semaphore). Emits typed events;
 a thin SSE adapter lives at the bottom.
@@ -38,6 +41,7 @@ from dpcommon.llm import AnthropicProvider
 
 from ..config import config
 from . import llm
+from .exa_search import ExaError, WebPage, WebSearcher
 
 EXTRACT_MODEL = llm.FAST_MODEL
 VERIFY_MODEL = llm.STANDARD_MODEL
@@ -110,6 +114,19 @@ Rules:
 - "unverified": you could not find sources strong enough to judge.
 - "needs_context": the claim is technically true but misleading without context — explain.
 - Always include at least one source unless verdict is "unverified" with no useful results."""
+
+
+EXA_SYSTEM = """You are a careful fact-checker. You will be given ONE claim from a writer's draft, the passage it came from, and web pages found by a search for it, as documents. Judge the claim against those pages only, not your own knowledge, preferring primary or reputable secondary sources.
+
+Answer in exactly this shape, with no JSON and no preamble:
+VERDICT: supported | contradicted | unverified | needs_context
+CORRECTION: <the claim rewritten to match the pages, or none>
+<one or two sentences saying what the pages show, citing them>
+
+- supported: a reliable page states the claim.
+- contradicted: a reliable page clearly says otherwise. Give a correction.
+- needs_context: the pages bear it out, but it misleads as written. Explain.
+- unverified: the pages don't settle it. Be conservative: prefer unverified to a verdict you can't ground in the pages."""
 
 
 LIBRARY_SYSTEM = """You are a careful fact-checker. You will be given ONE claim from a writer's draft, the passage it came from, and passages from the writer's own research library as documents. Judge the claim against those documents only, not your own knowledge.
@@ -218,9 +235,12 @@ async def factcheck_events(
     draft_body: str,
     selection: str | None,
     find_evidence: EvidenceFinder | None = None,
+    search_web: WebSearcher | None = None,
 ) -> AsyncIterator[FactCheckEvent]:
     """Async generator of fact-check events. Suitable for SSE adaptation.
-    Without `find_evidence`, every claim goes straight to the web."""
+    Without `find_evidence`, every claim goes straight to the web. With
+    `search_web` (Exa), the web check reads the pages it finds; without it,
+    Claude searches with web_search."""
     provider = llm.get_provider()
     if provider is None:
         yield ErrorEvent(
@@ -283,7 +303,7 @@ async def factcheck_events(
         try:
             async with sem:
                 event: FactCheckEvent = await _check_claim(
-                    claim, passage, body, provider, find_evidence
+                    claim, passage, body, provider, find_evidence, search_web
                 )
         except BaseException as e:  # noqa: BLE001
             event = ErrorEvent(message=str(e) or repr(e), claim_id=claim.id)
@@ -316,6 +336,7 @@ async def _check_claim(
     body: str,
     provider: AnthropicProvider,
     find_evidence: EvidenceFinder | None,
+    search_web: WebSearcher | None = None,
 ) -> VerdictEvent:
     """The library and the web side by side. The web gives the verdict; the
     library's finding is attached when its passages bore on the claim. A failed
@@ -325,7 +346,7 @@ async def _check_claim(
         if find_evidence is not None else None
     )
     try:
-        web = await _verify_claim(claim, passage, body, provider)
+        web = await _web_verdict(claim, passage, body, provider, search_web)
     except BaseException:
         if library_task is not None:
             library_task.cancel()
@@ -351,6 +372,46 @@ async def _library_finding(
     except Exception as e:  # noqa: BLE001  never let the library sink the web verdict
         logger.info("Library check failed for %s: %s", claim.id, e)
         return None
+
+
+async def _web_verdict(
+    claim: FactCheckClaim,
+    passage: str,
+    body: str,
+    provider: AnthropicProvider,
+    search_web: WebSearcher | None,
+) -> VerdictEvent:
+    """Exa's pages when there's a key and it finds some; otherwise web_search."""
+    if search_web is not None:
+        try:
+            pages = await search_web(claim.claim)
+        except ExaError as e:
+            logger.info("Exa failed for %s, using web_search: %s", claim.id, e)
+            pages = []
+        if pages:
+            return await _check_on_pages(claim, passage, pages, provider)
+    return await _verify_claim(claim, passage, body, provider)
+
+
+async def _check_on_pages(
+    claim: FactCheckClaim,
+    passage: str,
+    pages: list[WebPage],
+    provider: AnthropicProvider,
+) -> VerdictEvent:
+    """One call, Exa's pages as citable documents, no tools."""
+    evidence = [
+        LibraryPassage(item_id=p.url, title=p.title, url=p.url, text=p.text) for p in pages
+    ]
+    finding = await _judge_documents(claim, passage, evidence, provider,
+                                     system=EXA_SYSTEM, kind="web")
+    return VerdictEvent(
+        claim_id=claim.id,
+        verdict=finding.verdict,
+        explanation=finding.explanation,
+        suggested_correction=finding.suggested_correction,
+        sources=finding.sources,
+    )
 
 
 # ─── stage 1: claim extraction ──────────────────────────
@@ -393,6 +454,20 @@ async def _check_in_library(
     provider: AnthropicProvider,
 ) -> LibraryFinding:
     """One call, the passages as citable documents, no tools."""
+    return await _judge_documents(claim, passage, evidence, provider,
+                                  system=LIBRARY_SYSTEM, kind="library")
+
+
+async def _judge_documents(
+    claim: FactCheckClaim,
+    passage: str,
+    evidence: list[LibraryPassage],
+    provider: AnthropicProvider,
+    *,
+    system: str,
+    kind: SourceKind,
+) -> LibraryFinding:
+    """Claude judges the claim against `evidence` only, citing it."""
     documents = [
         {
             "type": "document",
@@ -409,26 +484,28 @@ async def _check_in_library(
         response = await provider.create_message_async(
             model=VERIFY_MODEL,
             max_tokens=LIBRARY_MAX_TOKENS,
-            system=LIBRARY_SYSTEM,
+            system=system,
             messages=[{"role": "user", "content": [*documents, {"type": "text", "text": prompt}]}],
             timeout=LIBRARY_TIMEOUT,
         )
     except llm.LLM_ERRORS as e:
         raise FactCheckError(llm.describe_error(e)) from e
-    return _parse_library_answer(response.content, evidence)
+    return _parse_library_answer(response.content, evidence, kind=kind)
 
 
 _VERDICT_LINE = re.compile(r"^\s*VERDICT:\s*([a-z_]+)", re.IGNORECASE | re.MULTILINE)
 _CORRECTION_LINE = re.compile(r"^\s*CORRECTION:\s*(.*)$", re.IGNORECASE | re.MULTILINE)
 
 
-def _parse_library_answer(content: list, evidence: list[LibraryPassage]) -> LibraryFinding:
+def _parse_library_answer(
+    content: list, evidence: list[LibraryPassage], *, kind: SourceKind = "library"
+) -> LibraryFinding:
     """Read the verdict and correction lines, and turn each citation into a
-    library source (one per item, with the first passage cited from it)."""
+    source (one per item or page, with the first passage cited from it)."""
     text = "".join(getattr(b, "text", "") for b in content if getattr(b, "type", None) == "text")
     match = _VERDICT_LINE.search(text)
     if not match:
-        raise FactCheckError("Library check gave no verdict.")
+        raise FactCheckError(f"{'Library' if kind == 'library' else 'Web'} check gave no verdict.")
     verdict_raw = match.group(1).lower()
     verdict: Verdict = verdict_raw if verdict_raw in _VALID_VERDICTS else "unverified"  # type: ignore[assignment]
 
@@ -455,10 +532,10 @@ def _parse_library_answer(content: list, evidence: list[LibraryPassage]) -> Libr
                 title=p.title,
                 url=p.url or "",
                 snippet=(getattr(citation, "cited_text", "") or "").strip() or None,
-                kind="library",
-                item_id=p.item_id,
+                kind=kind,
+                item_id=p.item_id if kind == "library" else None,
             ))
-    # A verdict the library can't point to isn't one
+    # A verdict the documents can't point to isn't one
     if verdict != "unverified" and not sources:
         verdict = "unverified"
     return LibraryFinding(
@@ -731,13 +808,15 @@ async def stream_factcheck_sse(
     draft_body: str,
     selection: str | None,
     find_evidence: EvidenceFinder | None = None,
+    search_web: WebSearcher | None = None,
     on_done: Callable[[dict], None] | None = None,
 ) -> AsyncIterator[bytes]:
     """SSE byte stream — adapts factcheck_events for StreamingResponse. `on_done` gets the
     finished run's result (see RunRecorder) before the done event goes out."""
     recorder = RunRecorder()
     async for event in factcheck_events(
-        draft_body=draft_body, selection=selection, find_evidence=find_evidence
+        draft_body=draft_body, selection=selection, find_evidence=find_evidence,
+        search_web=search_web,
     ):
         name, data = _event_json(event)
         recorder.add(name, data)

@@ -25,7 +25,7 @@ _KNOWN_KEYS: dict[str, str] = {
     "voyage": "VOYAGE_API_KEY",
     # Optional: offers the Gemini models in the style checker
     "gemini": "GEMINI_API_KEY",
-    # Optional: Exa web search (exa.ai)
+    # Optional: fact-checks search the web with Exa (exa.ai) instead of web_search
     "exa": "EXA_API_KEY",
 }
 

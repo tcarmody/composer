@@ -199,7 +199,7 @@ private struct AISettingsPane: View {
             name: "exa",
             label: "Exa",
             placeholder: "Exa API key",
-            description: "Optional. Exa web search."
+            description: "Optional. Fact-checks search the web with Exa instead of Claude’s web search."
         ),
     ]
 
