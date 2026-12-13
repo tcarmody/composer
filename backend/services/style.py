@@ -510,3 +510,61 @@ def summary(draft) -> dict:
     return {"status": "current", "open": open_flags, "running": running,
             "reason": "" if not open_flags else
             f"{open_flags} style flag{'' if open_flags == 1 else 's'} still open."}
+
+
+# -- the guides, backed up to the cloud --------------------------------------------------------
+#
+# The guides live in ~/Documents on the Mac. The local instance's sync sends each one to the
+# cloud whenever it changes (services/sync.push_guides), and the cloud keeps it on its volume,
+# where the checker looks for it by name (batchstyle guide.store). So the cloud has a copy of
+# every guide, and its own style checks read the same guides as the Mac's.
+
+
+def _digest(content: bytes) -> str:
+    import hashlib
+
+    return hashlib.sha256(content).hexdigest()
+
+
+def local_guides() -> list[dict]:
+    """The guides on this machine the cloud should have: name, path, and a digest of the
+    content."""
+    _configure()
+    from batchstyle import profiles
+
+    out = []
+    for g in profiles.local_guides():
+        try:
+            with open(g["path"], "rb") as fh:
+                out.append({**g, "sha256": _digest(fh.read())})
+        except OSError:
+            continue
+    return out
+
+
+def stored_guides() -> dict[str, str]:
+    """The guides kept on this machine's volume, by name, with digests."""
+    _configure()
+    from batchstyle import guide
+
+    folder = os.path.dirname(guide.stored_path("x.md"))
+    out = {}
+    for name in sorted(os.listdir(folder)):
+        if name.endswith(".md"):
+            with open(os.path.join(folder, name), "rb") as fh:
+                out[name] = _digest(fh.read())
+    return out
+
+
+def store_guide(name: str, content: bytes) -> dict:
+    """Keep a guide sent from the Mac. Refused (400) for a name the checker doesn't read a guide
+    from, or a file that doesn't read as a guide; the last copy stays."""
+    _configure()
+    from batchstyle import guide, profiles
+
+    profiles.reset()
+    try:
+        guide.store(name, content)
+    except guide.GuideRejected as e:
+        raise StyleError(400, str(e)) from e
+    return {"name": name, "sha256": _digest(content)}

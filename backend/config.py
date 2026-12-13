@@ -89,6 +89,9 @@ class Config:
     # How often to pull cloud-ingested items down (web promotions land on
     # the cloud instance and flow back through GET /v1/sync/items).
     SYNC_PULL_INTERVAL: float = float(os.getenv("SYNC_PULL_INTERVAL", "30"))
+    # How often the local instance looks for style guides changed on this Mac, to send to the
+    # cloud's volume (services/sync.push_guides)
+    SYNC_GUIDE_INTERVAL: float = float(os.getenv("SYNC_GUIDE_INTERVAL", "60"))
 
     CORS_ORIGINS: list[str] = [
         o.strip() for o in os.getenv(

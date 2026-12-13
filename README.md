@@ -127,6 +127,17 @@ picks that check up where you left it; **Check again** starts over. A kept check
 edited since is shown as out of date and can't be applied. If a restart caught the reading
 passes mid-read, the check says they were interrupted.
 
+**The guides are backed up to the cloud.** The guides live in `~/Documents` on the Mac. The
+local instance's sync worker looks at them every minute (`SYNC_GUIDE_INTERVAL`) and sends any
+whose content the cloud doesn't have to `PUT /v1/sync/guides/{name}`, guarded like the rest of
+sync by `X-Ingest-Key`. The cloud keeps each one on its volume (`/data/style/guides/`), where its
+own style checks find it, so they read the same guides as the Mac's. Only the file names the
+checker reads a guide from are sent and kept: The Batch's (`DL.AI The Batch Style Guide (with
+examples).md`, `(rules only).md`, or plain) and each publication's own, such as `DL.AI Data
+Points Style Guide.md`. Drafts and notes about the guides stay on the Mac. A file that doesn't read
+as a guide is refused and the cloud keeps its last copy. `GET /v1/sync/guides` lists what the
+cloud has.
+
 **Settings → Style** shows, for each rule, how often its flags were shown, approved, edited,
 and dismissed, and the share accepted, over all time or the last 30 days, from the checker's
 dismissal record in the `style/` folder beside the database. A rule you keep dismissing is a
@@ -149,7 +160,7 @@ POST   /drafts/{id}/style/apply             write the accepted changes into the 
 The submodule is pinned to a release tag of the style tool. To update the checker:
 
 ```bash
-make style-update TAG=v0.4.0
+make style-update TAG=v0.5.0
 ```
 
 That checks out the tag, confirms it matches the version in style's `pyproject.toml`, relocks,
