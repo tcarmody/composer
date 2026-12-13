@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from .url_validator import SSRFError, validate_url
+from .url_validator import SSRFError, httpx_guard, validate_url
 
 try:
     import trafilatura
@@ -91,11 +91,17 @@ async def fetch_article(url: str, *, timeout: float = 30.0) -> FetchedArticle:
         raise FetchError(str(e)) from e
 
     try:
+        # The hook re-checks every request, so a redirect to a private address is refused
         async with httpx.AsyncClient(
-            headers=_HEADERS, timeout=timeout, follow_redirects=True
+            headers=_HEADERS,
+            timeout=timeout,
+            follow_redirects=True,
+            event_hooks={"request": [httpx_guard]},
         ) as client:
             resp = await client.get(url)
             resp.raise_for_status()
+    except SSRFError as e:
+        raise FetchError(f"Refused to follow {url}: {e}") from e
     except httpx.HTTPError as e:
         raise FetchError(f"HTTP error fetching {url}: {e}") from e
 
