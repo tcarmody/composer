@@ -7,7 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from .repositories.collections import Collection, OutlineNode
-from .repositories.drafts import Draft, DraftSource
+from .repositories.drafts import Draft, DraftRevision, DraftSource
 from .repositories.items import Item
 from .repositories.notes import Note
 
@@ -172,10 +172,17 @@ class DraftCreateRequest(BaseModel):
     status: DraftStatus = "wip"
 
 
+# What made a body change sent by a client: the writer's own typing (the default), an AI
+# Assist suggestion it accepted, or a fact-check correction it applied. Style, append, and
+# restore have their own routes, which set their origin themselves.
+PatchOrigin = Literal["edit", "assist", "factcheck"]
+
+
 class DraftPatchRequest(BaseModel):
     title: str | None = None
     body: str | None = None
     status: DraftStatus | None = None
+    origin: PatchOrigin = "edit"
 
 
 class DraftResponse(BaseModel):
@@ -238,6 +245,34 @@ class DraftSourceResponse(BaseModel):
 
 class DraftSourceListResponse(BaseModel):
     sources: list[DraftSourceResponse]
+
+
+class DraftRevisionSummary(BaseModel):
+    """One earlier version, without its text: the History list."""
+
+    id: int
+    origin: Literal["edit", "style", "factcheck", "assist", "append", "restore", "sync"]
+    created_at: str
+    title: str | None
+    word_count: int
+
+    @classmethod
+    def from_revision(cls, r: DraftRevision) -> "DraftRevisionSummary":
+        return cls(id=r.id, origin=r.origin, created_at=r.created_at, title=r.title,
+                   word_count=r.word_count)
+
+
+class DraftRevisionListResponse(BaseModel):
+    revisions: list[DraftRevisionSummary]
+
+
+class DraftRevisionResponse(DraftRevisionSummary):
+    body: str
+
+    @classmethod
+    def from_revision(cls, r: DraftRevision) -> "DraftRevisionResponse":
+        return cls(id=r.id, origin=r.origin, created_at=r.created_at, title=r.title,
+                   word_count=r.word_count, body=r.body)
 
 
 AssistAction = Literal["rewrite", "expand", "summarize", "tighten", "audio"]

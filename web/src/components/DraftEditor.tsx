@@ -9,6 +9,7 @@ import {
 } from '../lib/api'
 import { cn } from '../lib/utils'
 import { FactCheckPanel } from './FactCheckPanel'
+import { HistoryPanel } from './HistoryPanel'
 import { StylePanel } from './StylePanel'
 
 interface Props {
@@ -57,6 +58,7 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
     checkedBody: string
   } | null>(null)
   const [styleSaving, setStyleSaving] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
 
   useEffect(() => {
     if (!contextMenu) return
@@ -117,6 +119,38 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
       status: updated.status,
     }
     setBody(updated.body)
+    setSavedAt(new Date())
+    qc.setQueryData(['draft', updated.id], updated)
+    qc.invalidateQueries({ queryKey: ['drafts'] })
+  }
+
+  // Save edits not yet saved, before a restore replaces the draft. False if the save failed.
+  const flushUnsaved = async (): Promise<boolean> => {
+    const loaded = loadedRef.current
+    const dirty =
+      !!loaded &&
+      (title !== loaded.title || body !== loaded.body || status !== loaded.status)
+    if (!dirty) return true
+    if (timerRef.current) clearTimeout(timerRef.current)
+    try {
+      await patchMutation.mutateAsync({ title: title || null, body, status })
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  // An earlier version is back: show it, title and all, with nothing left to save.
+  const onRestored = (updated: Draft) => {
+    loadedRef.current = {
+      id: updated.id,
+      title: updated.title ?? '',
+      body: updated.body,
+      status: updated.status,
+    }
+    setTitle(updated.title ?? '')
+    setBody(updated.body)
+    setStatus(updated.status)
     setSavedAt(new Date())
     qc.setQueryData(['draft', updated.id], updated)
     qc.invalidateQueries({ queryKey: ['drafts'] })
@@ -286,6 +320,13 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
             >
               {styleSaving ? 'Saving…' : 'Style'}
             </button>
+            <button
+              onClick={() => setShowHistory((v) => !v)}
+              className="text-xs border px-3 py-1 rounded-md hover:bg-muted"
+              title="Browse and restore earlier versions of this draft"
+            >
+              History
+            </button>
             <ExportMenu draft={data} currentBody={body} currentTitle={title} />
             <button
               onClick={() => {
@@ -325,6 +366,15 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
           selection={factCheck.selection}
           onClose={() => setFactCheck(null)}
           onLocate={locateInDraft}
+        />
+      )}
+      {showHistory && (
+        <HistoryPanel
+          draftId={data.id}
+          draftUpdatedAt={data.updated_at}
+          onClose={() => setShowHistory(false)}
+          beforeRestore={flushUnsaved}
+          onRestored={onRestored}
         />
       )}
       {style && (

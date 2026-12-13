@@ -32,6 +32,66 @@ struct DraftListResponse: Decodable {
     let total: Int
 }
 
+/// What made a change to a draft's body. A revision is the version a change replaced, so its
+/// origin says what replaced it. See backend/repositories/drafts.py.
+enum DraftChangeOrigin: String, Codable, Hashable {
+    case edit, style, factcheck, assist, append, restore, sync
+    /// Anything a newer backend adds, so an unknown origin doesn't sink the whole list
+    case other
+
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = DraftChangeOrigin(rawValue: raw) ?? .other
+    }
+
+    /// "Replaced by …", for the History list
+    var replacedBy: String {
+        switch self {
+        case .edit: return "Replaced by your edits"
+        case .style: return "Replaced by style changes"
+        case .factcheck: return "Replaced by a fact-check correction"
+        case .assist: return "Replaced by an AI Assist suggestion"
+        case .append: return "Replaced when text was added"
+        case .restore: return "Replaced by a restore"
+        case .sync: return "Replaced by a sync"
+        case .other: return "Replaced"
+        }
+    }
+}
+
+/// One earlier version of a draft, without its text.
+struct DraftRevisionSummary: Decodable, Identifiable, Hashable {
+    let id: Int
+    let origin: DraftChangeOrigin
+    let createdAt: String
+    let title: String?
+    let wordCount: Int
+
+    enum CodingKeys: String, CodingKey {
+        case id, origin, title
+        case createdAt = "created_at"
+        case wordCount = "word_count"
+    }
+}
+
+struct DraftRevisionListResponse: Decodable {
+    let revisions: [DraftRevisionSummary]
+}
+
+/// One earlier version of a draft, with its text.
+struct DraftRevision: Decodable, Identifiable, Hashable {
+    let id: Int
+    let origin: DraftChangeOrigin
+    let createdAt: String
+    let title: String?
+    let body: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, origin, title, body
+        case createdAt = "created_at"
+    }
+}
+
 enum DraftAssistAction: String, Codable, CaseIterable {
     case rewrite
     case expand

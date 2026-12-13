@@ -41,6 +41,12 @@ struct DraftEditorView: View {
                         get: { isAssistSheetVisible },
                         set: { if !$0 { model.dismissAssist() } }
                     )) { assistSheet }
+                    .sheet(isPresented: Binding(
+                        get: { model.historyDraftId == draft.id },
+                        set: { if !$0 { model.historyDraftId = nil } }
+                    )) {
+                        DraftHistorySheet(model: model, draftId: draft.id)
+                    }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -107,6 +113,15 @@ struct DraftEditorView: View {
                 .accessibilityLabel("Check style")
             }
             ToolbarItem(placement: .primaryAction) {
+                Button {
+                    model.showHistory()
+                } label: {
+                    Label("History", systemImage: "clock.arrow.circlepath")
+                }
+                .help("Browse and restore earlier versions of this draft")
+                .accessibilityLabel("Draft history")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Markdown (.md)…") { exportMarkdown(draft: draft) }
                     Button("HTML (.html)…") { exportHTML(draft: draft) }
@@ -146,6 +161,7 @@ struct DraftEditorView: View {
             runAssist: { action in runAssist(action) },
             runFactCheck: { scope in runFactCheck(useSelection: scope == .selection) },
             runStyleCheck: { model.startStyleCheck() },
+            showHistory: { model.showHistory() },
             hasSelection: hasSelection
         )
     }
@@ -301,6 +317,7 @@ struct DraftEditorView: View {
         tv.setSelectedRange(newRange)
         tv.scrollRangeToVisible(newRange)
         model.editorAttributed = NSAttributedString(attributedString: storage)
+        model.saveChange(origin: .factcheck)
         model.markClaimApplied(claim.id)
         if model.proofChecked { model.proofread() }
         return true
@@ -729,6 +746,7 @@ struct DraftEditorView: View {
         let newLen = (replacement.string as NSString).length
         tv.setSelectedRange(NSRange(location: safe.location, length: newLen))
         model.editorAttributed = NSAttributedString(attributedString: storage)
+        model.saveChange(origin: .assist)
         model.dismissAssist()
     }
 

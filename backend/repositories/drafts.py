@@ -4,6 +4,15 @@ Drafts repository.
 Drafts are long-form work-in-progress documents. They can stand alone
 or be members of a collection. Storage mirrors notes (markdown body +
 optional title) with an additional status field for wip/final.
+
+Every change to a draft's body first keeps the title and body as they
+stood in `draft_revisions`, in the same transaction, labeled with what
+made the change (its origin). The editor autosaves every second or so,
+so an `edit` (or a `sync` on the cloud copy) adds a revision only when
+the last one is more than five minutes old or came from something else;
+style, fact-check, assist, append, and restore always add one. After 30
+days a draft keeps one revision a day (`prune_revisions`). Revisions are
+an undo history for this instance and are never queued for sync.
 """
 
 from __future__ import annotations
@@ -16,6 +25,13 @@ from typing import Literal
 from ..database import Database
 
 DraftStatus = Literal["wip", "final"]
+RevisionOrigin = Literal["edit", "style", "factcheck", "assist", "append", "restore", "sync"]
+
+# Origins that arrive in bursts (autosave, sync pushes), so one revision covers a few minutes
+COALESCED_ORIGINS = frozenset({"edit", "sync"})
+COALESCE_MINUTES = 5
+# Revisions younger than this are all kept; older ones thin to the newest of each day
+RETAIN_ALL_DAYS = 30
 
 
 @dataclass
@@ -38,6 +54,57 @@ class DraftSource:
     item_title: str | None
     item_author: str | None
     item_url: str | None
+
+
+@dataclass
+class DraftRevision:
+    id: int
+    draft_id: str
+    title: str | None
+    body: str
+    origin: RevisionOrigin
+    created_at: str
+
+    @property
+    def word_count(self) -> int:
+        return len(self.body.split())
+
+
+def _row_to_revision(row: sqlite3.Row) -> DraftRevision:
+    return DraftRevision(
+        id=row["id"],
+        draft_id=row["draft_id"],
+        title=row["title"],
+        body=row["body"],
+        origin=row["origin"],
+        created_at=row["created_at"],
+    )
+
+
+def record_revision(
+    conn: sqlite3.Connection,
+    draft_id: str,
+    *,
+    title: str | None,
+    body: str,
+    origin: RevisionOrigin,
+) -> bool:
+    """Keep the draft's title and body as they stand before a change, inside the
+    caller's transaction. Returns whether a revision was added: an autosave
+    soon after another of the same origin is covered by that one."""
+    if origin in COALESCED_ORIGINS:
+        last = conn.execute(
+            "SELECT origin, created_at > datetime('now', ?) AS recent "
+            "FROM draft_revisions WHERE draft_id = ? ORDER BY id DESC LIMIT 1",
+            (f"-{COALESCE_MINUTES} minutes", draft_id),
+        ).fetchone()
+        if last and last["origin"] == origin and last["recent"]:
+            return False
+    conn.execute(
+        "INSERT INTO draft_revisions (draft_id, title, body, origin) VALUES (?, ?, ?, ?)",
+        (draft_id, title, body, origin),
+    )
+    return True
 
 
 def _row_to_draft(row: sqlite3.Row) -> Draft:
@@ -99,7 +166,10 @@ class DraftsRepository:
         title: str | None = None,
         body: str | None = None,
         status: DraftStatus | None = None,
+        origin: RevisionOrigin = "edit",
     ) -> Draft | None:
+        """Change the draft. A body that differs from the stored one first keeps the
+        old version as a revision labeled `origin`."""
         sets: list[str] = []
         params: list[object] = []
         if title is not None:
@@ -118,15 +188,23 @@ class DraftsRepository:
         params.append(draft_id)
 
         with self.db.conn() as conn:
+            before = conn.execute(
+                "SELECT title, body FROM drafts WHERE id = ?", (draft_id,)
+            ).fetchone()
+            if before is None:
+                return None
+            if body is not None and body != before["body"]:
+                record_revision(
+                    conn, draft_id, title=before["title"], body=before["body"], origin=origin
+                )
             conn.execute(
                 f"UPDATE drafts SET {', '.join(sets)} WHERE id = ?", params
             )
             row = conn.execute(
                 "SELECT * FROM drafts WHERE id = ?", (draft_id,)
             ).fetchone()
-            if row:
-                self.db.enqueue_sync(conn, "draft", draft_id)
-            return _row_to_draft(row) if row else None
+            self.db.enqueue_sync(conn, "draft", draft_id)
+            return _row_to_draft(row)
 
     def delete(self, draft_id: str) -> bool:
         with self.db.conn() as conn:
@@ -147,11 +225,12 @@ class DraftsRepository:
         optionally record the source item that contributed the excerpt."""
         with self.db.conn() as conn:
             row = conn.execute(
-                "SELECT body FROM drafts WHERE id = ?", (draft_id,)
+                "SELECT title, body FROM drafts WHERE id = ?", (draft_id,)
             ).fetchone()
             if row is None:
                 return None
             existing = row["body"] or ""
+            record_revision(conn, draft_id, title=row["title"], body=existing, origin="append")
             joiner = "" if existing == "" else ("\n\n" if not existing.endswith("\n\n") else "")
             new_body = existing + joiner + text
             conn.execute(
@@ -205,3 +284,65 @@ class DraftsRepository:
             if cur.rowcount > 0:
                 self.db.enqueue_sync(conn, "draft", draft_id)
             return cur.rowcount > 0
+
+    # -- revisions -------------------------------------------------------------------------
+
+    def list_revisions(self, draft_id: str) -> list[DraftRevision]:
+        """The draft's earlier versions, newest first."""
+        with self.db.conn() as conn:
+            rows = conn.execute(
+                "SELECT * FROM draft_revisions WHERE draft_id = ? ORDER BY id DESC",
+                (draft_id,),
+            ).fetchall()
+            return [_row_to_revision(r) for r in rows]
+
+    def get_revision(self, draft_id: str, revision_id: int) -> DraftRevision | None:
+        with self.db.conn() as conn:
+            row = conn.execute(
+                "SELECT * FROM draft_revisions WHERE draft_id = ? AND id = ?",
+                (draft_id, revision_id),
+            ).fetchone()
+            return _row_to_revision(row) if row else None
+
+    def restore(self, draft_id: str, revision_id: int) -> Draft | None:
+        """Put an earlier version's title and body back. The current version is kept
+        as a revision first, so a restore can itself be undone. None if the draft or
+        the revision isn't there."""
+        with self.db.conn() as conn:
+            current = conn.execute(
+                "SELECT title, body FROM drafts WHERE id = ?", (draft_id,)
+            ).fetchone()
+            revision = conn.execute(
+                "SELECT title, body FROM draft_revisions WHERE draft_id = ? AND id = ?",
+                (draft_id, revision_id),
+            ).fetchone()
+            if current is None or revision is None:
+                return None
+            record_revision(
+                conn, draft_id, title=current["title"], body=current["body"], origin="restore"
+            )
+            conn.execute(
+                "UPDATE drafts SET title = ?, body = ?, updated_at = datetime('now') "
+                "WHERE id = ?",
+                (revision["title"], revision["body"], draft_id),
+            )
+            self.db.enqueue_sync(conn, "draft", draft_id)
+            row = conn.execute("SELECT * FROM drafts WHERE id = ?", (draft_id,)).fetchone()
+            return _row_to_draft(row)
+
+    def prune_revisions(self) -> int:
+        """Thin revisions older than RETAIN_ALL_DAYS to the newest of each day, per
+        draft. Returns how many were removed."""
+        with self.db.conn() as conn:
+            cur = conn.execute(
+                """
+                DELETE FROM draft_revisions
+                 WHERE created_at < datetime('now', ?)
+                   AND id NOT IN (
+                       SELECT MAX(id) FROM draft_revisions
+                        GROUP BY draft_id, date(created_at)
+                   )
+                """,
+                (f"-{RETAIN_ALL_DAYS} days",),
+            )
+            return cur.rowcount

@@ -205,11 +205,14 @@ final class APIClient {
         return try await request("/drafts", method: "POST", body: data)
     }
 
+    /// `origin` labels the version a body change replaces: `.assist` or `.factcheck` when the
+    /// writer accepted one, else `.edit`.
     func patchDraft(
         id: String,
         title: String?? = nil,
         body: String? = nil,
-        status: DraftStatus? = nil
+        status: DraftStatus? = nil,
+        origin: DraftChangeOrigin = .edit
     ) async throws -> Draft {
         var payload: [String: Any] = [:]
         if case .some(let value) = title {
@@ -217,6 +220,7 @@ final class APIClient {
         }
         if let body { payload["body"] = body }
         if let status { payload["status"] = status.rawValue }
+        if origin != .edit { payload["origin"] = origin.rawValue }
         let data = try JSONSerialization.data(withJSONObject: payload)
         return try await request("/drafts/\(id)", method: "PATCH", body: data)
     }
@@ -236,6 +240,19 @@ final class APIClient {
         if let excerpt { payload["excerpt"] = excerpt }
         let data = try JSONSerialization.data(withJSONObject: payload)
         return try await request("/drafts/\(id)/append", method: "POST", body: data)
+    }
+
+    func listDraftRevisions(id: String) async throws -> DraftRevisionListResponse {
+        try await request("/drafts/\(id)/revisions")
+    }
+
+    func getDraftRevision(draftId: String, revisionId: Int) async throws -> DraftRevision {
+        try await request("/drafts/\(draftId)/revisions/\(revisionId)")
+    }
+
+    /// Put an earlier version back; the version it replaces becomes a revision itself.
+    func restoreDraftRevision(draftId: String, revisionId: Int) async throws -> Draft {
+        try await request("/drafts/\(draftId)/revisions/\(revisionId)/restore", method: "POST")
     }
 
     func listDraftSources(id: String) async throws -> DraftSourceListResponse {

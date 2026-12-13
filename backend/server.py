@@ -41,6 +41,22 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+PRUNE_INTERVAL_SECONDS = 24 * 60 * 60
+
+
+async def prune_revisions_daily() -> None:
+    """Thin old draft revisions at startup and once a day after (see
+    DraftsRepository.prune_revisions)."""
+    while True:
+        try:
+            removed = await asyncio.to_thread(state.drafts.prune_revisions)
+            if removed:
+                logger.info("Pruned %d old draft revisions", removed)
+        except Exception:
+            logger.exception("Pruning draft revisions failed")
+        await asyncio.sleep(PRUNE_INTERVAL_SECONDS)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if state.db is None:
@@ -58,9 +74,11 @@ async def lifespan(app: FastAPI):
     sync_task: asyncio.Task | None = None
     if config.SYNC_TARGET_URL:
         sync_task = asyncio.create_task(sync_worker())
+    prune_task = asyncio.create_task(prune_revisions_daily())
     try:
         yield
     finally:
+        prune_task.cancel()
         if sync_task is not None:
             sync_task.cancel()
 

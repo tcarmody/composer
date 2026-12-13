@@ -34,6 +34,7 @@ import httpx
 
 from ..config import config, state
 from ..database import Database
+from ..repositories.drafts import record_revision
 
 logger = logging.getLogger(__name__)
 
@@ -248,6 +249,16 @@ def apply_entry(db: Database, entity_type: str, entity_id: str, op: str, data: d
 
         if data is None:
             return "skipped"
+
+        if entity_type == "draft":
+            # The incoming copy replaces this one's body: keep it as a revision first
+            before = conn.execute(
+                "SELECT title, body FROM drafts WHERE id = ?", (entity_id,)
+            ).fetchone()
+            if before is not None and data.get("body") != before["body"]:
+                record_revision(
+                    conn, entity_id, title=before["title"], body=before["body"], origin="sync"
+                )
 
         _upsert_row(conn, table, entity_id, data, ENTITY_COLUMNS[entity_type])
 

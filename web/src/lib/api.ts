@@ -194,6 +194,38 @@ export const patchDraft = (
   }
 ) => api.patch<Draft>(`/drafts/${id}`, body)
 
+// What made a change to a draft's body. A revision is the version a change replaced.
+export type DraftChangeOrigin =
+  | 'edit'
+  | 'style'
+  | 'factcheck'
+  | 'assist'
+  | 'append'
+  | 'restore'
+  | 'sync'
+
+export interface DraftRevisionSummary {
+  id: number
+  origin: DraftChangeOrigin
+  created_at: string
+  title: string | null
+  word_count: number
+}
+
+export interface DraftRevision extends DraftRevisionSummary {
+  body: string
+}
+
+export const listDraftRevisions = (draftId: string) =>
+  api.get<{ revisions: DraftRevisionSummary[] }>(`/drafts/${draftId}/revisions`)
+
+export const getDraftRevision = (draftId: string, revisionId: number) =>
+  api.get<DraftRevision>(`/drafts/${draftId}/revisions/${revisionId}`)
+
+// Puts an earlier version back; the version it replaces becomes a revision itself.
+export const restoreDraftRevision = (draftId: string, revisionId: number) =>
+  api.post<Draft>(`/drafts/${draftId}/revisions/${revisionId}/restore`, {})
+
 export const deleteDraft = (id: string) => api.delete<void>(`/drafts/${id}`)
 
 // ─── fact-check streaming ─────────────────────────────

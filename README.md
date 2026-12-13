@@ -107,6 +107,20 @@ and runs the backend tests; then commit `vendor/style` and `uv.lock` together.
 `tests/test_embedding_contract.py` covers everything Composer imports from it, so a release
 that would break Composer fails there first.
 
+## Draft history
+
+Every change to a draft's body keeps the version it replaced in `draft_revisions`, labeled with
+what made the change: the writer's edits, style changes, a fact-check correction, an AI Assist
+suggestion, added text, a restore, or a sync. The editor autosaves every second or so, so edits
+(and syncs) share one version for up to five minutes; the others always get their own. **History**
+in the Mac toolbar or Tools menu, and on the web, lists the versions, shows one beside the current
+text, and restores it. A restore keeps the text it replaces as a version too, so it can be undone
+the same way.
+
+Everything is kept for 30 days; after that, a draft keeps the newest version of each day. The
+server thins them at startup and once a day. Versions stay on the instance that made them and are
+never synced.
+
 ## AI Assist's fact check
 
 Every AI Assist suggestion (rewrite, tighten, expand, summarize, audio) comes back with a check

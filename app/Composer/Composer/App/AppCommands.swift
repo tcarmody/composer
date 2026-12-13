@@ -145,6 +145,12 @@ struct AppCommands: Commands {
                 }
                 .disabled(toolsAction == nil)
             }
+            Section("History") {
+                Button("Show Draft History…") {
+                    toolsAction?.showHistory()
+                }
+                .disabled(toolsAction == nil)
+            }
         }
 
         // MARK: Share — Export drafts
