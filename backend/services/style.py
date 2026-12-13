@@ -91,6 +91,13 @@ class StyleCheck:
     analysis: object       # batchstyle.pipeline.Analysis
     applied: bool = False  # its revision has been written into the draft
     lock: threading.Lock = field(default_factory=threading.Lock)
+    # The (reading, rewriting) states the last save kept. A background pass marks its work
+    # done and only then saves it, so until a save catches up the check isn't finished.
+    kept: tuple = ()
+
+
+def _states(analysis) -> tuple:
+    return (analysis.reading.get("state"), analysis.rewriting.get("state"))
 
 
 _checks: dict[str, StyleCheck] = {}
@@ -102,8 +109,10 @@ def _save(check: StyleCheck) -> None:
     still works, it just won't outlast a restart."""
     from batchstyle import analysis_store
 
+    a = check.analysis
+    with a.lock:
+        states = _states(a)
     try:
-        a = check.analysis
         with a.lock:
             blob = analysis_store.dumps(a)
         if state.drafts is not None:
@@ -111,6 +120,9 @@ def _save(check: StyleCheck) -> None:
                                           applied=check.applied, analysis=blob)
     except Exception:                                            # noqa: BLE001
         logger.exception("Couldn't keep the style check for draft %s", check.draft_id)
+    finally:
+        # Even after a failed save, so a check that can't be kept still finishes
+        check.kept = states
 
 
 def _restore(draft_id: str) -> StyleCheck | None:
@@ -136,6 +148,8 @@ def _restore(draft_id: str) -> StyleCheck | None:
             analysis.rewriting = dict(analysis.rewriting, state="failed", phase="",
                                       error="interrupted")
     check = StyleCheck(draft_id=draft_id, markdown=markdown, analysis=analysis, applied=applied)
+    with analysis.lock:
+        check.kept = _states(analysis)
     with _checks_lock:
         return _checks.setdefault(draft_id, check)
 
@@ -285,11 +299,12 @@ def get(draft_id: str) -> StyleCheck:
 
 
 def reading(check: StyleCheck) -> bool:
+    """Whether background work is still going: a pass is running, or one has handed in and
+    its result isn't saved yet."""
     a = check.analysis
     with a.lock:
-        out = (a.reading.get("state") == "running"
-               or a.rewriting.get("state") == "running")
-    return out
+        live = _states(a)
+    return "running" in live or "running" in check.kept
 
 
 async def follow(check: StyleCheck, interval: float = 0.5):
