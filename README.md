@@ -95,8 +95,17 @@ POST   /drafts/{id}/style/rewrite           research summaries: sections rewritt
 POST   /drafts/{id}/style/apply             write the accepted changes into the draft
 ```
 
-To update the checker, move the submodule to a newer commit of the style tool's
-`main` branch and run `uv lock`.
+The submodule is pinned to a release tag of the style tool. To update the checker:
+
+```bash
+make style-update TAG=v0.2.0
+```
+
+That checks out the tag, confirms it matches the version in style's `pyproject.toml`, relocks,
+and runs the backend tests; then commit `vendor/style` and `uv.lock` together.
+`GET /style/plans` reports the version in use. The style tool's
+`tests/test_embedding_contract.py` covers everything Composer imports from it, so a release
+that would break Composer fails there first.
 
 ## AI Assist's fact check
 

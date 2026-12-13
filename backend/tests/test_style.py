@@ -94,6 +94,15 @@ def test_the_plans_list_every_choice_and_the_guide(client):
     assert data["guide"]["bundled"] is True
 
 
+def test_the_plans_report_the_checkers_version(client):
+    import tomllib
+    from pathlib import Path
+
+    pyproject = Path(__file__).resolve().parents[2] / "vendor" / "style" / "pyproject.toml"
+    expected = tomllib.loads(pyproject.read_text())["project"]["version"]
+    assert client.get("/style/plans").json()["version"] == expected
+
+
 def test_the_markdown_is_read_with_its_sections(client):
     draft_id = make_draft(client)
     done = check(client, draft_id, use_model=False)

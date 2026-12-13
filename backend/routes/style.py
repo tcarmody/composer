@@ -1,6 +1,7 @@
 """Style-check routes: The Batch style checker run on a draft. X-API-Key guarded.
 
-    GET    /style/plans                          model choices, the default, the guide in use
+    GET    /style/plans                          model choices, the default, the guide in use,
+                                                 and the checker's version
     POST   /drafts/{id}/style                    start a check; streams it as it fills in (SSE)
     GET    /drafts/{id}/style                    the check as it stands
     POST   /drafts/{id}/style/flags/{flag_id}    approve | dismiss | settle | edit | reopen |
