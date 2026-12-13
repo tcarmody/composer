@@ -63,6 +63,7 @@ version = "0.1.0"
 source = { editable = "vendor/style" }
 dependencies = [
     { name = "anthropic" },
+    { name = "dpcommon", extra = ["google"] },
     { name = "google-genai" },
     { name = "pyyaml" },
 ]
@@ -70,6 +71,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic", specifier = ">=2.12,<3" },
+    { name = "dpcommon", extras = ["google"], url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.2.0.tar.gz" },
     { name = "fastapi", marker = "extra == 'server'", specifier = ">=0.115" },
     { name = "google-genai", specifier = ">=3.6,<4" },
     { name = "python-multipart", marker = "extra == 'server'", specifier = ">=0.0.20" },
@@ -432,6 +434,11 @@ dependencies = [
     { name = "pydantic" },
 ]
 sdist = { hash = "sha256:00488df5743f122650cc5ef98d85410135fcae647a666a6bcc2bdd9cea16dfa5" }
+
+[package.optional-dependencies]
+google = [
+    { name = "google-genai" },
+]
 
 [package.metadata]
 requires-dist = [

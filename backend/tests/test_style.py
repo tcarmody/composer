@@ -205,5 +205,5 @@ def test_the_checker_names_composers_anthropic_workspace(client, monkeypatch):
     style._configure()
     cfg = llm.load_config()
     assert cfg["anthropic_workspace_id"] == "wrkspc_composer"
-    sdk = llm._anthropic(cfg)
+    sdk = llm.claude_provider(cfg).client
     assert sdk.default_headers["anthropic-workspace-id"] == "wrkspc_composer"
