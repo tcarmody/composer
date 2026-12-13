@@ -256,6 +256,28 @@ def test_the_reading_passes_findings_are_kept_when_they_hand_in(client, model, m
     assert any(f["passage"] == "crushed" for f in kept["flags"])
 
 
+def test_a_check_says_done_only_once_its_findings_are_kept(client, model, monkeypatch):
+    """The reading thread marks the analysis done, then saves it. A check that reported done in
+    between would come back from a restart without its findings."""
+    import threading
+    import time
+
+    real_save = style._save
+
+    def slow_save(check):
+        if threading.current_thread().name.startswith("reading-"):
+            time.sleep(1.2)
+        real_save(check)
+
+    monkeypatch.setattr(style, "_save", slow_save)
+    draft_id = make_draft(client)
+    check(client, draft_id)
+    restart(monkeypatch)
+    kept = client.get(f"/drafts/{draft_id}/style").json()
+    assert kept["reading"]["state"] == "done"
+    assert any(f["passage"] == "crushed" for f in kept["flags"])
+
+
 def test_a_kept_check_of_an_edited_draft_is_stale_and_cant_be_applied(client, monkeypatch):
     draft_id = make_draft(client)
     check(client, draft_id, use_model=False)
