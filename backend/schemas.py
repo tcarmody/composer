@@ -198,6 +198,9 @@ class DraftResponse(BaseModel):
     status: DraftStatus
     created_at: str
     updated_at: str
+    # The Google Doc this draft was last sent to, if any
+    google_doc_id: str | None = None
+    google_doc_url: str | None = None
 
     @classmethod
     def from_draft(cls, draft: Draft) -> "DraftResponse":
@@ -208,6 +211,8 @@ class DraftResponse(BaseModel):
             status=draft.status,
             created_at=draft.created_at,
             updated_at=draft.updated_at,
+            google_doc_id=draft.google_doc_id,
+            google_doc_url=draft.google_doc_url,
         )
 
 

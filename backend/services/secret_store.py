@@ -29,6 +29,14 @@ _KNOWN_KEYS: dict[str, str] = {
     "exa": "EXA_API_KEY",
 }
 
+# Kept in the same file but never listed, set, or cleared through Settings: Composer
+# writes them itself. No env fallback.
+_INTERNAL_KEYS = frozenset({
+    "google_refresh_token",   # Google sign-in for Send to Google Docs
+    "google_account",         # the signed-in Google account's email, for display
+    "google_folder_id",       # the Drive folder Composer made for its Docs
+})
+
 _LOCK = threading.Lock()
 
 
@@ -95,6 +103,25 @@ def clear(name: str) -> bool:
             data.pop(name)
             _save(data)
     return existed
+
+
+def get_internal(name: str) -> str:
+    if name not in _INTERNAL_KEYS:
+        raise ValueError(f"Unknown internal secret: {name}")
+    with _LOCK:
+        return _load().get(name, "")
+
+
+def set_internal(name: str, value: str) -> None:
+    if name not in _INTERNAL_KEYS:
+        raise ValueError(f"Unknown internal secret: {name}")
+    with _LOCK:
+        data = _load()
+        if value:
+            data[name] = value
+        else:
+            data.pop(name, None)
+        _save(data)
 
 
 def status() -> dict[str, dict[str, object]]:

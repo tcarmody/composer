@@ -70,6 +70,35 @@ struct DraftEditorView: View {
         } message: { _ in
             Text("The draft will be removed permanently.")
         }
+        .confirmationDialog(
+            "Replace the Google Doc's text?",
+            isPresented: Binding(
+                get: { if case .confirmReplace = model.googleDocsPhase { return true } else { return false } },
+                set: { if !$0, case .confirmReplace = model.googleDocsPhase { model.cancelGoogleDocs() } }
+            )
+        ) {
+            Button("Replace") { model.sendToGoogleDocs(replace: true) }
+            if case .confirmReplace(let url) = model.googleDocsPhase, url != nil {
+                Button("Open the Doc Instead") {
+                    model.openGoogleDoc(url)
+                    model.cancelGoogleDocs()
+                }
+            }
+            Button("Cancel", role: .cancel) { model.cancelGoogleDocs() }
+        } message: {
+            Text("This draft is already in Google Docs. Replacing puts this version in its place; edits made in the Doc are lost, though Docs' version history keeps them.")
+        }
+        .alert(
+            "Couldn't send to Google Docs",
+            isPresented: Binding(
+                get: { if case .error = model.googleDocsPhase { return true } else { return false } },
+                set: { if !$0 { model.cancelGoogleDocs() } }
+            )
+        ) {
+            Button("OK", role: .cancel) { model.cancelGoogleDocs() }
+        } message: {
+            if case .error(let message) = model.googleDocsPhase { Text(message) }
+        }
         .focusedSceneValue(\.saveAction, currentSaveAction)
         .focusedSceneValue(\.deleteAction, currentDeleteAction)
         .focusedSceneValue(\.formatAction, currentFormatAction)
@@ -135,6 +164,8 @@ struct DraftEditorView: View {
                     Button("Markdown (.md)…") { exportMarkdown(draft: draft) }
                     Button("HTML (.html)…") { exportHTML(draft: draft) }
                     Button("Copy HTML to Clipboard") { copyHTML(draft: draft) }
+                    Divider()
+                    googleDocsButtons(draft: draft)
                 } label: {
                     Label("Export", systemImage: "square.and.arrow.up")
                 }
@@ -521,6 +552,7 @@ struct DraftEditorView: View {
                     Button("Markdown (.md)…") { exportMarkdown(draft: draft) }
                     Button("HTML (.html)…") { exportHTML(draft: draft) }
                     Button("Copy HTML to Clipboard") { copyHTML(draft: draft) }
+                    googleDocsButtons(draft: draft)
                 }
                 Section {
                     Button("Save", action: { model.save() })
@@ -642,6 +674,22 @@ struct DraftEditorView: View {
         }
         .padding(.horizontal, Spacing.large)
         .padding(.vertical, Spacing.medium)
+    }
+
+    @ViewBuilder
+    private func googleDocsButtons(draft: Draft) -> some View {
+        switch model.googleDocsPhase {
+        case .sending:
+            Button("Sending to Google Docs…") {}.disabled(true)
+        case .signingIn:
+            Button("Waiting for Google Sign-in…") {}.disabled(true)
+            Button("Cancel Sending") { model.cancelGoogleDocs() }
+        default:
+            Button("Send to Google Docs") { model.sendToGoogleDocs() }
+        }
+        if let url = draft.googleDocUrl {
+            Button("Open in Google Docs") { model.openGoogleDoc(url) }
+        }
     }
 
     private func filename(for draft: Draft, ext: String) -> String {

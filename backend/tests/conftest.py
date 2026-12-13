@@ -31,6 +31,14 @@ def no_exa(monkeypatch):
     monkeypatch.delenv("EXA_API_KEY", raising=False)
 
 
+@pytest.fixture(autouse=True)
+def no_google(monkeypatch):
+    """A developer's Google OAuth client must never reach Google from a test: without it
+    every Google call stops at "not set up". Google tests set fake values."""
+    monkeypatch.setattr(config, "GOOGLE_OAUTH_CLIENT_ID", "")
+    monkeypatch.setattr(config, "GOOGLE_OAUTH_CLIENT_SECRET", "")
+
+
 @pytest.fixture
 def db(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "composer.db")

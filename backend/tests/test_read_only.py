@@ -18,6 +18,7 @@ GUARDED = [
     ("PATCH", "/drafts/d1", {"body": "x"}),
     ("DELETE", "/drafts/d1", None),
     ("POST", "/drafts/d1/append", {"text": "x"}),
+    ("POST", "/drafts/d1/google-doc", {}),
     ("POST", "/drafts/d1/revisions/1/restore", None),
     ("DELETE", "/drafts/d1/sources/1", None),
     ("POST", "/drafts/d1/style/apply", None),

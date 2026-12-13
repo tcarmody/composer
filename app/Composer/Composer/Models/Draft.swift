@@ -19,11 +19,16 @@ struct Draft: Decodable, Identifiable, Hashable {
     let status: DraftStatus
     let createdAt: String
     let updatedAt: String
+    /// The Google Doc this draft was last sent to (Send to Google Docs)
+    var googleDocId: String? = nil
+    var googleDocUrl: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, title, body, status
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+        case googleDocId = "google_doc_id"
+        case googleDocUrl = "google_doc_url"
     }
 }
 

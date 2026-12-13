@@ -223,6 +223,8 @@ created_at      TIMESTAMP
 updated_at      TIMESTAMP
 published_at    TIMESTAMP   -- nullable
 metadata        JSON        -- target platform, tone, length target, etc.
+google_doc_id   TEXT        -- the Google Doc it was last sent to (Send to Google Docs)
+google_doc_url  TEXT
 ```
 
 ### `draft_sources`
