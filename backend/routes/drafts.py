@@ -1,6 +1,7 @@
 """Drafts routes. X-API-Key guarded."""
 
 import asyncio
+from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -9,6 +10,7 @@ from ..auth import verify_api_key
 from ..config import get_drafts_repo
 from ..repositories import DraftsRepository
 from ..schemas import (
+    AssistCheck,
     DraftAppendRequest,
     DraftAssistRequest,
     DraftAssistResponse,
@@ -21,6 +23,7 @@ from ..schemas import (
     DraftSourceResponse,
 )
 from ..services.assist import AssistError, run_assist
+from ..services.assist_check import check_assist
 from ..services.factcheck import stream_factcheck_sse
 from ..services.indexer import deindex, index_draft
 
@@ -154,7 +157,13 @@ async def assist_draft(
         )
     except AssistError as e:
         raise HTTPException(status_code=502, detail=str(e)) from e
-    return DraftAssistResponse(suggestion=suggestion)
+    # Check against what the model was asked to revise: the selection, else the whole draft
+    before = payload.selection if payload.selection and payload.selection.strip() else draft.body
+    check = check_assist(payload.action, before, suggestion)
+    return DraftAssistResponse(
+        suggestion=suggestion,
+        check=AssistCheck.model_validate(asdict(check)) if check else None,
+    )
 
 
 @router.post("/{draft_id}/factcheck")

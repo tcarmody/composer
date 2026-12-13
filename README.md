@@ -98,6 +98,19 @@ POST   /drafts/{id}/style/apply             write the accepted changes into the 
 To update the checker, move the submodule to a newer commit of the style tool's
 `main` branch and run `uv lock`.
 
+## AI Assist's fact check
+
+Every AI Assist suggestion (rewrite, tighten, expand, summarize, audio) comes back with a check
+of the facts it changed: the style tool's Pass 7, which compares the passage with the rewrite
+and reports any number, quotation, link, model name or proper name that differs. The Mac app
+shows what changed under the suggestion, before **Replace**. A summary may drop facts and an
+audio script rounds its figures, so those differences aren't reported for those actions; see
+`backend/services/assist_check.py`. The check reads no style guide, so it applies to every
+publication. Without the style tool installed, suggestions come back unchecked.
+
+One known limit: Pass 7 doesn't count a capitalized word that opens a sentence as a name, so a
+first name changed there goes unreported.
+
 ## Layout
 
 ```
