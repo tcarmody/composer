@@ -2,6 +2,8 @@
 
 A companion application to DataPoints. DataPoints is where news comes in and gets triaged; Composer is where selected material gets thought about, arranged, and turned into writing.
 
+This is the plan Composer was built from, kept for its reasoning. Where it and the code differ (the Mac app leads, the editor is native, the schema has grown), the [README](README.md) describes what's built. DataPoints links here rather than keeping a copy.
+
 ---
 
 ## 1. Vision
@@ -437,20 +439,19 @@ Prioritize consistency with DataPoints where possible so the mental overhead of 
 - **shadcn/ui** — same component library
 - **Tailwind** — same styling
 
-### Desktop?
+### Desktop
 
-DataPoints has a native macOS SwiftUI app for reading. Composer is **web-first**:
-- Writing apps benefit from cross-platform access (you start a draft on laptop, finish on another machine)
-- Rich text editing is much more mature on web
-- Cost of maintaining a native companion is not worth it for an app you use at a desk
-
-If desktop parity becomes important, wrap the web app in Tauri later. Don't start native.
+Composer turned out **Mac-first**, reversing this plan's original web-first call. The SwiftUI
+app in `app/Composer/` is the leading surface and runs the backend on the Mac; the React web
+app follows it, reading a copy on Railway that the Mac keeps in sync (and that is read-only
+for notes, drafts, and collections). Writing happens on the Mac; the web is for reading,
+checking, and Ask away from it.
 
 ### Deployment
 
-- Run both apps locally during development, each on its own port
-- For remote access: same machine, reverse proxy (Caddy/Nginx) routing `/datapoints` and `/composer` to respective FastAPI processes
-- Each app ships its own web frontend; the user bookmarks two URLs
+- **Mac:** the app starts and supervises the backend on port 5006, with its own SQLite file.
+- **Cloud:** a Railway copy serves the web app. DataPoints can promote to either; the Mac
+  pushes its notes, drafts, and collections up and pulls down items promoted to the cloud.
 
 ---
 
