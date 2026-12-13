@@ -443,11 +443,53 @@ async def push_once(db: Database) -> int:
     return len(entries)
 
 
+# The digests the cloud has, by guide name, as far as this process knows; None until asked
+_sent_guides: dict[str, str] | None = None
+
+
+async def push_guides() -> int:
+    """Send each style guide on this Mac whose content the cloud doesn't have yet. Returns how
+    many were sent. Raises on a transport or HTTP failure; the worker retries next round."""
+    global _sent_guides
+    from urllib.parse import quote
+
+    from . import style
+
+    local = await asyncio.to_thread(style.local_guides)
+    headers = {"X-Ingest-Key": config.SYNC_API_KEY} if config.SYNC_API_KEY else {}
+    base = config.SYNC_TARGET_URL.rstrip("/") + "/v1/sync/guides"
+    sent = 0
+    async with httpx.AsyncClient(timeout=60.0) as client:
+        if _sent_guides is None:
+            resp = await client.get(base, headers=headers)
+            resp.raise_for_status()
+            _sent_guides = dict(resp.json().get("guides", {}))
+        for g in local:
+            if _sent_guides.get(g["name"]) == g["sha256"]:
+                continue
+            with open(g["path"], "rb") as fh:
+                content = fh.read()
+            resp = await client.put(f"{base}/{quote(g['name'])}", content=content,
+                                    headers={**headers, "Content-Type": "text/markdown"})
+            if resp.status_code == 400:
+                # Not a guide the cloud will keep (too few entries, say): say so once, and
+                # don't send it again until it changes
+                logger.warning("Cloud refused the guide %s: %s", g["name"], resp.text[:200])
+            else:
+                resp.raise_for_status()
+                sent += 1
+                logger.info("Backed up the style guide %s to the cloud", g["name"])
+            _sent_guides[g["name"]] = g["sha256"]
+    return sent
+
+
 async def sync_worker() -> None:
     interval = max(config.SYNC_INTERVAL, 1.0)
     pull_interval = max(config.SYNC_PULL_INTERVAL, 1.0)
     backoff = interval
     last_pull = 0.0
+    last_guides = 0.0
+    guide_interval = max(config.SYNC_GUIDE_INTERVAL, 1.0)
     logger.info("Sync worker started → %s (every %.0fs)", config.SYNC_TARGET_URL, interval)
     while True:
         db = state.db
@@ -479,6 +521,15 @@ async def sync_worker() -> None:
             except Exception as e:
                 logger.warning("Item pull failed (%s); will retry", e)
                 last_pull = time.monotonic()
+
+        if time.monotonic() - last_guides >= guide_interval:
+            last_guides = time.monotonic()
+            try:
+                await push_guides()
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                logger.warning("Style guide backup failed (%s); will retry", e)
 
         # drain immediately while busy, otherwise idle at the poll interval
         await asyncio.sleep(0 if sent >= BATCH_LIMIT else interval)
