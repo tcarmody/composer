@@ -33,9 +33,15 @@ dev = [
 
 [tool.uv]
 package = false
+# Composer chooses the dpcommon everything here runs on. batchstyle (vendor/style)
+# carries its own pin for when it's installed by itself; this keeps that pin from
+# holding Composer back when the ingest contract moves ahead of it.
+override-dependencies = [
+    "dpcommon[google] @ https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.0.tar.gz",
+]
 
 [tool.uv.sources]
-dpcommon = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.3.0.tar.gz" }
+dpcommon = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.0.tar.gz" }
 batchstyle = { path = "vendor/style", editable = true }
 
 [tool.pytest.ini_options]

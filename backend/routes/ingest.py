@@ -45,6 +45,7 @@ async def ingest_item(
         keywords=payload.keywords,
         related_links=[rl.model_dump() for rl in payload.related_links],
         metadata=payload.metadata,
+        briefs=[b.model_dump() for b in payload.briefs],
     )
     asyncio.create_task(index_item(item))
     return IngestItemResponse(
@@ -76,6 +77,7 @@ async def ingest_items_batch(
             keywords=payload.keywords,
             related_links=[rl.model_dump() for rl in payload.related_links],
             metadata=payload.metadata,
+            briefs=[b.model_dump() for b in payload.briefs],
         )
         results.append(
             IngestItemResponse(

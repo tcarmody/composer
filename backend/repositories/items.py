@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from ..database import Database
@@ -35,6 +35,8 @@ class Item:
     related_links: list[dict[str, Any]]
     metadata: dict[str, Any]
     archived_at: str | None
+    # Newsletter briefs from the source: [{"length", "tone", "content"}]
+    briefs: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _loads(value: str | None, default: Any) -> Any:
@@ -63,6 +65,7 @@ def _row_to_item(row: sqlite3.Row) -> Item:
         related_links=_loads(row["related_links"], []),
         metadata=_loads(row["metadata"], {}),
         archived_at=row["archived_at"],
+        briefs=_loads(row["briefs"], []) if "briefs" in row.keys() else [],
     )
 
 
@@ -91,6 +94,7 @@ class ItemRepository:
         keywords: list[str] | None,
         related_links: list[dict[str, Any]] | None,
         metadata: dict[str, Any] | None,
+        briefs: list[dict[str, Any]] | None = None,
     ) -> tuple[Item, bool]:
         """
         Upsert keyed on (source, source_ref).
@@ -112,7 +116,7 @@ class ItemRepository:
                             url = ?, title = ?, author = ?,
                             published_at = ?, content = ?, summary = ?,
                             key_points = ?, keywords = ?,
-                            related_links = ?, metadata = ?
+                            related_links = ?, metadata = ?, briefs = ?
                         WHERE id = ?
                         """,
                         (
@@ -122,6 +126,7 @@ class ItemRepository:
                             json.dumps(keywords or []),
                             json.dumps(related_links or []),
                             json.dumps(metadata or {}),
+                            json.dumps(briefs or []),
                             existing["id"],
                         ),
                     )
@@ -152,7 +157,7 @@ class ItemRepository:
                             source_ref = ?, url = ?, title = ?, author = ?,
                             published_at = ?, content = ?, summary = ?,
                             key_points = ?, keywords = ?,
-                            related_links = ?, metadata = ?
+                            related_links = ?, metadata = ?, briefs = ?
                         WHERE id = ?
                         """,
                         (
@@ -162,6 +167,7 @@ class ItemRepository:
                             json.dumps(keywords or []),
                             json.dumps(related_links or []),
                             json.dumps(metadata or {}),
+                            json.dumps(briefs or []),
                             legacy["id"],
                         ),
                     )
@@ -177,8 +183,8 @@ class ItemRepository:
                 INSERT INTO items (
                     id, source, source_ref, url, title, author,
                     published_at, content, summary,
-                    key_points, keywords, related_links, metadata
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    key_points, keywords, related_links, metadata, briefs
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     item_id, source, source_ref, url, title, author,
@@ -187,6 +193,7 @@ class ItemRepository:
                     json.dumps(keywords or []),
                     json.dumps(related_links or []),
                     json.dumps(metadata or {}),
+                    json.dumps(briefs or []),
                 ),
             )
             self.db.enqueue_sync(conn, "item", item_id)

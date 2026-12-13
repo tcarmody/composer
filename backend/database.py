@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Iterator
 
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 
 class Database:
@@ -257,6 +257,12 @@ class Database:
                     queued_at   TEXT NOT NULL DEFAULT (datetime('now'))
                 );
             """)
+            # Columns added after a table was first created. Version 11: items.briefs,
+            # the newsletter briefs DataPoints sent with the item (JSON list).
+            for table, column, decl in (("items", "briefs", "TEXT"),):
+                have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+                if column not in have:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
             conn.execute(
                 "INSERT OR REPLACE INTO schema_meta(key, value) VALUES (?, ?)",
                 ("version", str(SCHEMA_VERSION)),

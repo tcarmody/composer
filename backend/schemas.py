@@ -64,6 +64,8 @@ class ItemResponse(BaseModel):
     related_links: list[dict[str, Any]]
     metadata: dict[str, Any]
     archived_at: str | None
+    # Newsletter briefs from DataPoints: [{"length", "tone", "content"}]
+    briefs: list[dict[str, Any]] = []
 
     @classmethod
     def from_item(cls, item: Item) -> "ItemResponse":
@@ -83,6 +85,7 @@ class ItemResponse(BaseModel):
             related_links=item.related_links,
             metadata=item.metadata,
             archived_at=item.archived_at,
+            briefs=item.briefs,
         )
 
 

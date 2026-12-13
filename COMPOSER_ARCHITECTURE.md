@@ -162,7 +162,10 @@ key_points      JSON        -- array of strings
 keywords        JSON        -- array of strings
 related_links   JSON        -- array of {url, title, score} from Exa
 metadata        JSON        -- site-extractor specific fields, paywall state, etc.
+briefs          JSON        -- newsletter briefs from DataPoints: [{length, tone, content}]
 ```
+
+Compiling a collection quotes each item's brief when it has one (a short, neutral brief first), and its summary when it doesn't.
 
 ### `notes`
 
@@ -284,7 +287,8 @@ Composer exposes a small public API that DataPoints calls.
   "key_points": ["…", "…"],
   "keywords": ["…"],
   "related_links": [{"url": "…", "title": "…", "score": 0.82}],
-  "metadata": {}
+  "metadata": {},
+  "briefs": [{"length": "short", "tone": "neutral", "content": "…"}]
 }
 ```
 

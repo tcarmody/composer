@@ -2,8 +2,9 @@
 Compile a collection's members into a draft body.
 
 Takes an ordered outline and emits a single markdown document suitable
-for further editing. Items quote their title/author/summary (or full
-content if requested); notes and drafts are inlined as-is.
+for further editing. Items quote their title/author and their newsletter brief
+from DataPoints when they have one, else their summary (or full content if
+requested); notes and drafts are inlined as-is.
 """
 
 from urllib.parse import urlparse
@@ -51,6 +52,24 @@ def compile_outline_to_markdown(
     return "\n".join(parts).strip() + "\n"
 
 
+# Which of an item's briefs to use, most preferred first: a neutral short brief reads
+# best in a compiled draft; then other neutral lengths; then any short one.
+_BRIEF_PREFERENCE = [
+    ("short", "neutral"), ("paragraph", "neutral"), ("sentence", "neutral"),
+    ("short", None), ("paragraph", None), ("sentence", None),
+]
+
+
+def preferred_brief(briefs: list[dict]) -> str | None:
+    """The brief to compile with, or None. Any brief beats none."""
+    usable = [b for b in briefs or [] if (b.get("content") or "").strip()]
+    for length, tone in _BRIEF_PREFERENCE:
+        for b in usable:
+            if b.get("length") == length and (tone is None or b.get("tone") == tone):
+                return b["content"].strip()
+    return usable[0]["content"].strip() if usable else None
+
+
 def _render_node(
     node: OutlineNode,
     items_repo: ItemRepository,
@@ -95,9 +114,11 @@ def _render_item(
         if item.content:
             lines.append("")
             lines.append(item.content.strip())
-    elif not include_full_content and node.item_summary:
-        lines.append("")
-        lines.append(node.item_summary.strip())
+    elif not include_full_content:
+        text = (preferred_brief(item.briefs) if item else None) or (node.item_summary or "").strip()
+        if text:
+            lines.append("")
+            lines.append(text)
 
     return "\n".join(lines)
 
