@@ -62,6 +62,36 @@ enum DraftAssistAction: String, Codable, CaseIterable {
 
 struct DraftAssistResponse: Decodable {
     let suggestion: String
+    /// The facts the suggestion changed; nil when the backend couldn't check (or is older)
+    let check: AssistCheck?
+}
+
+/// What an Assist suggestion changed of the passage's numbers, names, quotations and links:
+/// the style tool's Pass 7, filtered for the action (a summary may drop facts, an audio
+/// script rounds its figures). It reads no style guide, so it applies to every draft.
+struct AssistCheck: Decodable, Equatable {
+    let clean: Bool
+    let changes: [AssistChangedFact]
+}
+
+struct AssistChangedFact: Decodable, Equatable, Hashable {
+    /// number, quotation, link, model name, or proper name
+    let kind: String
+    /// "—" when the suggestion added it
+    let original: String
+    /// "—" when the suggestion dropped it
+    let revised: String
+    let detail: String
+
+    /// One line for the sheet, e.g. "Number: 47 percent → 48 percent"
+    var summary: String {
+        let label = kind.prefix(1).uppercased() + kind.dropFirst()
+        switch (original == "—", revised == "—") {
+        case (true, false): return "\(label) added: \(revised)"
+        case (false, true): return "\(label) dropped: \(original)"
+        default: return "\(label): \(original) → \(revised)"
+        }
+    }
 }
 
 struct DraftSource: Decodable, Identifiable, Hashable {

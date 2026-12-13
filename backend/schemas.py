@@ -249,8 +249,23 @@ class DraftAssistRequest(BaseModel):
     instructions: str | None = None
 
 
+class AssistChangedFact(BaseModel):
+    kind: str       # number | quotation | link | model name | proper name
+    original: str   # "—" when the suggestion added it
+    revised: str    # "—" when the suggestion dropped it
+    detail: str
+
+
+class AssistCheck(BaseModel):
+    """The facts the suggestion changed (the style tool's Pass 7), filtered for the action."""
+    clean: bool
+    changes: list[AssistChangedFact] = []
+
+
 class DraftAssistResponse(BaseModel):
     suggestion: str
+    # None when the check couldn't run (no style tool installed, or it failed)
+    check: AssistCheck | None = None
 
 
 # ─── fact-check ────────────────────────────────────────

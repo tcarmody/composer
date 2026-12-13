@@ -680,7 +680,7 @@ struct DraftEditorView: View {
             }
             .padding(Spacing.xlarge)
             .frame(minWidth: 420)
-        case .ready(let action, let selection, let suggestion):
+        case .ready(let action, let selection, let suggestion, let check):
             VStack(alignment: .leading, spacing: Spacing.medium) {
                 HStack {
                     Label(action.label, systemImage: "sparkles").paneFont(.headline)
@@ -695,6 +695,9 @@ struct DraftEditorView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(minWidth: 520, minHeight: 220, idealHeight: 360)
+                if let check, !check.clean {
+                    AssistChangedFactsView(changes: check.changes)
+                }
                 HStack {
                     Button("Copy") {
                         let pb = NSPasteboard.general
@@ -749,5 +752,35 @@ struct DraftEditorView: View {
             }
         }
         .padding(Spacing.xlarge)
+    }
+}
+
+/// The facts an Assist suggestion changed, shown under the suggestion before the writer
+/// replaces anything. Shown only when there is something to report.
+private struct AssistChangedFactsView: View {
+    let changes: [AssistChangedFact]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            Label(
+                changes.count == 1 ? "1 fact changed" : "\(changes.count) facts changed",
+                systemImage: "exclamationmark.triangle"
+            )
+            .paneFont(.subheadline)
+            .foregroundStyle(.orange)
+            ForEach(changes, id: \.self) { change in
+                Text(change.summary)
+                    .paneFont(.caption)
+                    .textSelection(.enabled)
+                    .help(change.detail)
+            }
+            Text("Check these against your sources before replacing.")
+                .paneFont(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Spacing.medium)
+        .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+        .accessibilityElement(children: .combine)
     }
 }

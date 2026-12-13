@@ -29,7 +29,7 @@ final class DraftsModel: ObservableObject {
     enum AssistState {
         case idle
         case running(DraftAssistAction)
-        case ready(DraftAssistAction, selection: NSRange, suggestion: String)
+        case ready(DraftAssistAction, selection: NSRange, suggestion: String, check: AssistCheck?)
         case error(String)
     }
 
@@ -314,7 +314,9 @@ final class DraftsModel: ObservableObject {
                     action: action,
                     selection: payloadSelection
                 )
-                self.assistState = .ready(action, selection: selection, suggestion: response.suggestion)
+                self.assistState = .ready(
+                    action, selection: selection, suggestion: response.suggestion, check: response.check
+                )
             } catch {
                 self.assistState = .error(error.localizedDescription)
             }
