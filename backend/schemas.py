@@ -19,6 +19,9 @@ class HealthResponse(BaseModel):
     auth_enabled: bool
     ingest_auth_enabled: bool
     commit: str = "unknown"
+    # Entities this instance won't let a client change (READ_ONLY_ENTITIES): any of
+    # note, draft, collection. The web app shows their editors read-only.
+    read_only: list[str] = []
 
 
 # The ingest models (IngestItem, IngestItemResponse, IngestBatchResponse) are

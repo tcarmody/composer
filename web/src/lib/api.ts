@@ -41,7 +41,12 @@ export interface HealthResponse {
   schema_version: number
   auth_enabled: boolean
   ingest_auth_enabled: boolean
+  commit?: string
+  /** What this copy won't let you change; the cloud copy of a Mac-synced instance. */
+  read_only?: ReadOnlyEntity[]
 }
+
+export type ReadOnlyEntity = 'note' | 'draft' | 'collection'
 
 export const getHealth = () => api.get<HealthResponse>('/v1/health')
 

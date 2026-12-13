@@ -26,6 +26,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from ..auth import verify_api_key
+from ..read_only import writable
 from ..config import get_drafts_repo
 from ..repositories import DraftsRepository
 from ..schemas import DraftResponse
@@ -149,7 +150,7 @@ async def rewrite_style_sections(
     return style.payload(check, body)
 
 
-@router.post("/drafts/{draft_id}/style/apply")
+@router.post("/drafts/{draft_id}/style/apply", dependencies=[writable("draft")])
 async def apply_style_check(
     draft_id: str, drafts: DraftsRepository = Depends(get_drafts_repo)
 ) -> dict:

@@ -64,6 +64,16 @@ class Config:
     DATAPOINTS_FALLBACK_URL: str = os.getenv("DATAPOINTS_FALLBACK_URL", "")
     DATAPOINTS_FALLBACK_API_KEY: str = os.getenv("DATAPOINTS_FALLBACK_API_KEY", "")
 
+    # Entities this instance won't let a client change, comma-separated: any of note,
+    # draft, collection. Set on the cloud instance, whose copies are overwritten by the
+    # Mac's through sync, so an edit made there would be lost: its write routes for these
+    # answer 409 and the web app shows their editors read-only. Sync itself still writes.
+    READ_ONLY_ENTITIES: frozenset[str] = frozenset(
+        e.strip().lower()
+        for e in os.getenv("READ_ONLY_ENTITIES", "").split(",")
+        if e.strip()
+    )
+
     # Local→cloud sync relay. Set SYNC_TARGET_URL on the LOCAL instance to
     # the Railway base URL to enable the outbox worker; leave unset on the
     # cloud instance. SYNC_API_KEY is sent as X-Ingest-Key and must equal

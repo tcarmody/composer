@@ -9,6 +9,7 @@ import {
   type Item,
 } from '../lib/api'
 import { AddToCollectionButton } from './AddToCollectionButton'
+import { useReadOnly } from '../lib/readOnly'
 import { buildQuotePrefill, itemToQuoteSource } from '../lib/quote'
 
 export type QuoteKind = 'note' | 'draft'
@@ -306,6 +307,9 @@ function QuoteToolbar({
   pending: QuoteKind | null
   onQuote: (kind: QuoteKind) => void
 }) {
+  const notesReadOnly = useReadOnly('note')
+  const draftsReadOnly = useReadOnly('draft')
+  if (notesReadOnly && draftsReadOnly) return null
   const TOOLBAR_HEIGHT = 36
   const GAP = 8
   const top = Math.max(8, rect.top - TOOLBAR_HEIGHT - GAP)
@@ -324,21 +328,25 @@ function QuoteToolbar({
       onMouseDown={(e) => e.preventDefault()}
       className="flex items-stretch gap-0 rounded-md border bg-background shadow-md text-xs overflow-hidden"
     >
-      <button
-        onClick={() => onQuote('note')}
-        disabled={pending !== null}
-        className="px-3 py-2 hover:bg-muted disabled:opacity-50"
-      >
-        {pending === 'note' ? 'Creating…' : 'Quote as Note'}
-      </button>
-      <div className="w-px bg-border" />
-      <button
-        onClick={() => onQuote('draft')}
-        disabled={pending !== null}
-        className="px-3 py-2 hover:bg-muted disabled:opacity-50"
-      >
-        {pending === 'draft' ? 'Creating…' : 'Quote as Draft'}
-      </button>
+      {!notesReadOnly && (
+        <button
+          onClick={() => onQuote('note')}
+          disabled={pending !== null}
+          className="px-3 py-2 hover:bg-muted disabled:opacity-50"
+        >
+          {pending === 'note' ? 'Creating…' : 'Quote as Note'}
+        </button>
+      )}
+      {!notesReadOnly && !draftsReadOnly && <div className="w-px bg-border" />}
+      {!draftsReadOnly && (
+        <button
+          onClick={() => onQuote('draft')}
+          disabled={pending !== null}
+          className="px-3 py-2 hover:bg-muted disabled:opacity-50"
+        >
+          {pending === 'draft' ? 'Creating…' : 'Quote as Draft'}
+        </button>
+      )}
     </div>
   )
 }

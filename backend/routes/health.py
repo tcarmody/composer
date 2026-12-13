@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from ..config import config, state
+from ..read_only import read_only_entities
 from ..schemas import HealthResponse
 from ..version import BACKEND_COMMIT
 
@@ -18,4 +19,5 @@ async def health_check() -> HealthResponse:
         auth_enabled=bool(config.AUTH_API_KEY),
         ingest_auth_enabled=bool(config.INGEST_API_KEY),
         commit=BACKEND_COMMIT,
+        read_only=read_only_entities(),
     )

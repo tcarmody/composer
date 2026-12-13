@@ -16,6 +16,7 @@ import {
   type StylePlans,
   type StyleReading,
 } from '../lib/api'
+import { useReadOnly } from '../lib/readOnly'
 import { cn } from '../lib/utils'
 
 /**
@@ -49,6 +50,7 @@ export function StylePanel({
   onApplied,
   onRecheck,
 }: Props) {
+  const readOnly = useReadOnly('draft')
   const [check, setCheck] = useState<StyleCheck | null>(null)
   const [plans, setPlans] = useState<StylePlans | null>(null)
   const [phase, setPhase] = useState<'starting' | 'ready' | 'error'>('starting')
@@ -360,14 +362,18 @@ export function StylePanel({
           <span className="text-xs text-muted-foreground flex-1">
             {toApply === 0 ? 'Nothing to apply' : `${toApply} change${toApply === 1 ? '' : 's'} to apply`}
           </span>
-          <button
-            onClick={apply}
-            disabled={busy || stale || check.applied || working || toApply === 0}
-            className="text-xs px-3 py-1 rounded-md bg-foreground text-background disabled:opacity-40"
-            title="Write the fixes and the accepted flags into the draft"
-          >
-            Apply to draft
-          </button>
+          {readOnly ? (
+            <span className="text-xs text-muted-foreground">Apply on your Mac</span>
+          ) : (
+            <button
+              onClick={apply}
+              disabled={busy || stale || check.applied || working || toApply === 0}
+              className="text-xs px-3 py-1 rounded-md bg-foreground text-background disabled:opacity-40"
+              title="Write the fixes and the accepted flags into the draft"
+            >
+              Apply to draft
+            </button>
+          )}
         </footer>
       )}
     </aside>

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 from ..auth import verify_api_key
+from ..read_only import writable
 from ..config import get_drafts_repo
 from ..repositories import DraftsRepository
 from ..schemas import (
@@ -50,7 +51,7 @@ async def list_drafts(
     )
 
 
-@router.post("", response_model=DraftResponse, status_code=201)
+@router.post("", response_model=DraftResponse, status_code=201, dependencies=[writable("draft")])
 async def create_draft(
     payload: DraftCreateRequest,
     drafts: DraftsRepository = Depends(get_drafts_repo),
@@ -73,7 +74,7 @@ async def get_draft(
     return DraftResponse.from_draft(draft)
 
 
-@router.patch("/{draft_id}", response_model=DraftResponse)
+@router.patch("/{draft_id}", response_model=DraftResponse, dependencies=[writable("draft")])
 async def patch_draft(
     draft_id: str,
     payload: DraftPatchRequest,
@@ -92,7 +93,7 @@ async def patch_draft(
     return DraftResponse.from_draft(updated)
 
 
-@router.delete("/{draft_id}", status_code=204)
+@router.delete("/{draft_id}", status_code=204, dependencies=[writable("draft")])
 async def delete_draft(
     draft_id: str,
     drafts: DraftsRepository = Depends(get_drafts_repo),
@@ -102,7 +103,7 @@ async def delete_draft(
     deindex("draft", draft_id)
 
 
-@router.post("/{draft_id}/append", response_model=DraftResponse)
+@router.post("/{draft_id}/append", response_model=DraftResponse, dependencies=[writable("draft")])
 async def append_draft(
     draft_id: str,
     payload: DraftAppendRequest,
@@ -146,7 +147,7 @@ async def get_draft_revision(
     return DraftRevisionResponse.from_revision(revision)
 
 
-@router.post("/{draft_id}/revisions/{revision_id}/restore", response_model=DraftResponse)
+@router.post("/{draft_id}/revisions/{revision_id}/restore", response_model=DraftResponse, dependencies=[writable("draft")])
 async def restore_draft_revision(
     draft_id: str,
     revision_id: int,
@@ -174,7 +175,7 @@ async def list_draft_sources(
     )
 
 
-@router.delete("/{draft_id}/sources/{source_id}", status_code=204)
+@router.delete("/{draft_id}/sources/{source_id}", status_code=204, dependencies=[writable("draft")])
 async def delete_draft_source(
     draft_id: str,
     source_id: int,

@@ -5,6 +5,7 @@ import {
   createCollection,
   listCollections,
 } from '../lib/api'
+import { useReadOnly } from '../lib/readOnly'
 
 interface Props {
   itemId: string
@@ -12,6 +13,7 @@ interface Props {
 
 export function AddToCollectionButton({ itemId }: Props) {
   const qc = useQueryClient()
+  const readOnly = useReadOnly('collection')
   const [open, setOpen] = useState(false)
   const [newName, setNewName] = useState('')
   const [flash, setFlash] = useState<string | null>(null)
@@ -72,6 +74,9 @@ export function AddToCollectionButton({ itemId }: Props) {
     if (!trimmed) return
     createMutation.mutate(trimmed)
   }
+
+  // Hooks above run either way; only the button goes when collections are read-only here.
+  if (readOnly) return null
 
   return (
     <div className="relative" ref={wrapRef}>

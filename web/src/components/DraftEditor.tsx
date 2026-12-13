@@ -7,6 +7,7 @@ import {
   type Draft,
   type DraftStatus,
 } from '../lib/api'
+import { useReadOnly } from '../lib/readOnly'
 import { cn } from '../lib/utils'
 import { FactCheckPanel } from './FactCheckPanel'
 import { HistoryPanel } from './HistoryPanel'
@@ -22,6 +23,7 @@ const AUTOSAVE_DELAY_MS = 1200
 
 export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
   const qc = useQueryClient()
+  const readOnly = useReadOnly('draft')
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['draft', draftId],
@@ -258,7 +260,7 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
   if (!draftId) {
     return (
       <div className="p-8 text-sm text-muted-foreground">
-        Select a draft, or start a new one.
+        {readOnly ? 'Select a draft.' : 'Select a draft, or start a new one.'}
       </div>
     )
   }
@@ -289,6 +291,7 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              readOnly={readOnly}
               placeholder="Untitled draft"
               className="flex-1 text-2xl font-semibold leading-tight bg-transparent focus:outline-none placeholder:text-muted-foreground/50"
             />
@@ -302,7 +305,7 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <StatusPicker value={status} onChange={setStatus} />
+            <StatusPicker value={status} onChange={setStatus} disabled={readOnly} />
             <div className="flex-1" />
             <button
               onClick={() => startFactCheck(null)}
@@ -328,21 +331,24 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
               History
             </button>
             <ExportMenu draft={data} currentBody={body} currentTitle={title} />
-            <button
-              onClick={() => {
-                if (confirm('Delete this draft?')) deleteMutation.mutate()
-              }}
-              disabled={deleteMutation.isPending}
-              className="text-xs border px-3 py-1 rounded-md hover:bg-muted text-red-600 disabled:opacity-50"
-            >
-              Delete
-            </button>
+            {!readOnly && (
+              <button
+                onClick={() => {
+                  if (confirm('Delete this draft?')) deleteMutation.mutate()
+                }}
+                disabled={deleteMutation.isPending}
+                className="text-xs border px-3 py-1 rounded-md hover:bg-muted text-red-600 disabled:opacity-50"
+              >
+                Delete
+              </button>
+            )}
           </div>
         </header>
         <textarea
           ref={textareaRef}
           value={body}
           onChange={(e) => setBody(e.target.value)}
+          readOnly={readOnly}
           onContextMenu={openContextMenu}
           placeholder="Start writing in markdown…"
           className="flex-1 w-full p-6 text-sm font-mono leading-relaxed bg-transparent resize-none focus:outline-none"
@@ -451,9 +457,11 @@ function ContextMenu({
 function StatusPicker({
   value,
   onChange,
+  disabled = false,
 }: {
   value: DraftStatus
   onChange: (s: DraftStatus) => void
+  disabled?: boolean
 }) {
   return (
     <div className="inline-flex rounded-md border text-xs overflow-hidden">
@@ -461,11 +469,12 @@ function StatusPicker({
         <button
           key={s}
           onClick={() => onChange(s)}
+          disabled={disabled}
           className={cn(
             'px-3 py-1 transition-colors',
             value === s
               ? 'bg-foreground text-background'
-              : 'bg-background hover:bg-muted'
+              : 'bg-background hover:bg-muted disabled:hover:bg-background disabled:text-muted-foreground'
           )}
         >
           {s === 'wip' ? 'Draft' : 'Final'}
