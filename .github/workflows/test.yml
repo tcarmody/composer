@@ -1,0 +1,83 @@
+# Runs the backend tests and checks the web app on every push and pull request. The deploy
+# workflow also calls it, and deploys only if it passes.
+#
+# Needs, in the repository's Actions settings:
+#   secret   STYLE_REPO_TOKEN  read-only Contents access to tcarmody/style (the same token the
+#                              deploy workflow uses), to check out the vendor/style submodule
+#
+# Pull requests from forks get no secrets, so the submodule can't be checked out there; the
+# backend job then fails at the "Confirm the style tool is present" step, saying why.
+
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    secrets:
+      STYLE_REPO_TOKEN:
+        required: true
+
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out with submodules
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+          token: ${{ secrets.STYLE_REPO_TOKEN }}
+          persist-credentials: false
+
+      - name: Confirm the style tool is present
+        run: |
+          test -f vendor/style/pyproject.toml || {
+            echo "::error::vendor/style is empty. Is the STYLE_REPO_TOKEN secret set?"
+            exit 1
+          }
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run the tests
+        run: uv run pytest backend/tests/ -q
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      # The web app has no ESLint config yet, so lint isn't run here.
+      - name: Type-check
+        run: npm run typecheck
+      - name: Build
+        run: npm run build

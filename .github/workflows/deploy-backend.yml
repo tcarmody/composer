@@ -6,6 +6,8 @@
 # the Dockerfile as before. Turn off the Railway service's own auto-deploy from GitHub, or each
 # push deploys twice.
 #
+# It runs the test workflow first and deploys only if the tests pass.
+#
 # Needs, in the repository's Actions settings:
 #   secret   STYLE_REPO_TOKEN  a fine-grained token with read-only Contents access to tcarmody/style
 #   secret   RAILWAY_TOKEN     a Railway project token for the production environment
@@ -38,7 +40,13 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+    secrets:
+      STYLE_REPO_TOKEN: ${{ secrets.STYLE_REPO_TOKEN }}
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
