@@ -199,6 +199,12 @@ private struct AISettingsPane: View {
             placeholder: "AIza…",
             description: "Optional. Offers the Gemini models in the style check."
         ),
+        .init(
+            name: "exa",
+            label: "Exa",
+            placeholder: "Exa API key",
+            description: "Optional. Fact-checks search the web with Exa instead of Claude’s web search."
+        ),
     ]
 
     enum ReindexState: Equatable {

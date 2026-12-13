@@ -243,7 +243,7 @@ async def test_sse_carries_sources_kinds_library_and_the_done_counts(use):
 def test_the_route_searches_items_and_passes_the_finder(client, monkeypatch):
     captured = {}
 
-    async def fake_stream(*, draft_body, selection, find_evidence, on_done=None):
+    async def fake_stream(*, draft_body, selection, find_evidence, search_web=None, on_done=None):
         captured["finder"] = find_evidence
         yield b"event: done\ndata: {}\n\n"
 
@@ -276,7 +276,7 @@ async def test_the_routes_finder_returns_library_passages_own_sources_first(clie
 
     captured = {}
 
-    async def fake_stream(*, draft_body, selection, find_evidence, on_done=None):
+    async def fake_stream(*, draft_body, selection, find_evidence, search_web=None, on_done=None):
         captured["finder"] = find_evidence
         yield b""
 

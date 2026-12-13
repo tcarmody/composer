@@ -37,6 +37,7 @@ class LLMKeysUpdateRequest(BaseModel):
     openai: str | None = None
     voyage: str | None = None
     gemini: str | None = None
+    exa: str | None = None
 
 
 def _status_response() -> LLMKeysStatusResponse:

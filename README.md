@@ -151,7 +151,11 @@ ways at once:
 - **Your library.** Up to six passages, from the draft's own sources first and then the rest of
   the library (hybrid search), go to Claude as documents with citations on, so what it finds
   points at the exact passage. No web access.
-- **The web.** The usual web-search check, which gives the verdict.
+- **The web**, which gives the verdict. With an Exa key in Settings → LLM Keys (or
+  `EXA_API_KEY`), the claim is searched on [Exa](https://exa.ai) and the top five pages go to
+  Claude as documents with citations on, like the library's, so each web source shows the
+  passage it rests on. Without one, or if Exa fails or finds nothing for a claim, Claude
+  searches with Anthropic's web search tool instead.
 
 When the library bears on a claim, the panel shows that under the verdict ("In your library:
 Supported", or "Contradicted" with what your source says), each passage labeled **Library** and
