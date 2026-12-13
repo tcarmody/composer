@@ -215,6 +215,11 @@ _PASTED_BULLET = re.compile(r"^[ \t]*(?:\*\*)?[ \t]*[•◦▪‣●][ \t]*(?:\*
 _LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
 _FENCE = re.compile(r"^\s*(```|~~~)")
 
+# A blank line in the draft is an empty paragraph in the Doc, as in the editor. Markdown
+# has no empty paragraph, so a marker stands in for one and is swapped after rendering.
+_EMPTY_MARKER = "composer-empty-paragraph-7f3a1c"
+EMPTY_PARAGRAPH = "<p><br></p>"
+
 
 def _line_kind(line: str, previous: str | None) -> str:
     if _LIST_ITEM.match(line) or (previous == "list" and line[:1] in (" ", "\t")):
@@ -230,11 +235,25 @@ def _as_editor_reads_it(body: str) -> str:
     """Composer's editor writes a paragraph per line with no blank line between, and its
     export treats every line as a block. Standard Markdown would join those lines into one
     paragraph, so put a blank line between them, keeping a list's, a quote's, or a table's
-    lines (and code blocks) together. Pasted bullets become list items."""
+    lines (and code blocks) together. A blank line the writer left becomes an empty
+    paragraph, so the Doc spaces paragraphs as the draft does. Pasted bullets become list
+    items."""
     out: list[str] = []
     in_fence = False
     previous: str | None = None    # the kind of the last non-blank line, None after a blank
+    started = False                # blank lines before the first text are dropped
+    blanks = 0                     # blank lines waiting: kept only if text follows
+
+    def flush_blanks() -> None:
+        nonlocal blanks
+        for _ in range(blanks):
+            out.extend(["", _EMPTY_MARKER, ""])
+        blanks = 0
+
     for raw in (body or "").split("\n"):
+        if _FENCE.match(raw) and not in_fence:
+            flush_blanks()
+            started = True
         if _FENCE.match(raw):
             if not in_fence and previous is not None:
                 out.append("")
@@ -248,9 +267,12 @@ def _as_editor_reads_it(body: str) -> str:
             out.append(raw)
             continue
         if not raw.strip():
-            out.append(raw)
+            if started:
+                blanks += 1
             previous = None
             continue
+        flush_blanks()
+        started = True
         line = _PASTED_BULLET.sub("- ", raw, count=1)
         kind = _line_kind(line, previous)
         if previous is not None and not (kind == previous and kind != "text"):
@@ -265,7 +287,7 @@ def markdown_to_html(body: str) -> str:
     it. Raw HTML in the draft is shown as text, not passed through."""
     return (
         '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'
-        + _md.render(_as_editor_reads_it(body))
+        + _md.render(_as_editor_reads_it(body)).replace(f"<p>{_EMPTY_MARKER}</p>", EMPTY_PARAGRAPH)
         + "</body></html>"
     )
 
