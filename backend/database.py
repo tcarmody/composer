@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Iterator
 
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 
 class Database:
@@ -258,8 +258,13 @@ class Database:
                 );
             """)
             # Columns added after a table was first created. Version 11: items.briefs,
-            # the newsletter briefs DataPoints sent with the item (JSON list).
-            for table, column, decl in (("items", "briefs", "TEXT"),):
+            # the newsletter briefs DataPoints sent with the item (JSON list). Version 12:
+            # the Google Doc a draft was sent to.
+            for table, column, decl in (
+                ("items", "briefs", "TEXT"),
+                ("drafts", "google_doc_id", "TEXT"),
+                ("drafts", "google_doc_url", "TEXT"),
+            ):
                 have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
                 if column not in have:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")

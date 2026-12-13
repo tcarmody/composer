@@ -20,6 +20,9 @@ dependencies = [
     "trafilatura>=1.12",
     "beautifulsoup4>=4.12",
 
+    # Send to Google Docs: drafts are rendered to HTML for Drive to convert
+    "markdown-it-py>=3.0",
+
     # The Batch style checker, from the vendor/style submodule. It reads its rules,
     # principles and guide from that checkout, so it is installed from there.
     "batchstyle",

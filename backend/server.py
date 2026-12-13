@@ -23,6 +23,7 @@ from .routes import (
     chat_router,
     collections_router,
     drafts_router,
+    google_router,
     health_router,
     ingest_router,
     items_router,
@@ -109,3 +110,4 @@ app.include_router(admin_router)
 app.include_router(search_router)
 app.include_router(chat_router)
 app.include_router(settings_router)
+app.include_router(google_router)

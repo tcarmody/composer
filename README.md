@@ -186,6 +186,35 @@ proofreading repair. **Dismiss** sets a claim aside (a new check starts over). T
 an applied correction included, puts the check out of date. See
 `backend/services/readiness.py`.
 
+## Send to Google Docs
+
+On the Mac, a draft's **Export** menu has **Send to Google Docs**. The first send makes a Doc
+from the saved draft in a **Composer drafts** folder in your Drive and opens it; the draft keeps
+its link (**Open in Google Docs**). A later send asks before replacing that Doc's text with the
+draft's; edits made in the Doc are then lost, though Docs' version history keeps them. A Doc
+that was deleted or trashed is replaced by a new one.
+
+Composer asks Google only for `drive.file`, which reaches just the files and folders Composer
+creates, plus your email to show which account it's using. The first send, or **Settings →
+General → Google Docs**, opens Google's sign-in in your browser; it returns to the local backend
+on `127.0.0.1`. The refresh token is kept in `data/secrets.json` (mode 0600) and never shown;
+**Sign Out** forgets it and revokes it with Google. The Markdown becomes HTML for Drive to
+convert: headings, lists, links, emphasis, quotes, and tables carry over. See
+`backend/services/google_docs.py`.
+
+To set it up, in the Google Cloud project behind DataPoints' Google sign-in:
+
+1. Turn on the **Google Drive API**.
+2. Under **Credentials**, create an OAuth client of type **Desktop app**.
+3. On the **OAuth consent screen**, add the `drive.file` scope. While the app is in testing,
+   add the account you'll send from as a test user. A work account's Google Workspace admin
+   may also have to allow the app.
+4. Put the client's id and secret in Composer's `.env` as `GOOGLE_OAUTH_CLIENT_ID` and
+   `GOOGLE_OAUTH_CLIENT_SECRET`, and restart Composer.
+
+The web app doesn't offer it yet: sign-in returns to the Mac's own backend, so the cloud copy
+leaves these unset.
+
 ## AI Assist's fact check
 
 Every AI Assist suggestion (rewrite, tighten, expand, summarize, audio) comes back with a check

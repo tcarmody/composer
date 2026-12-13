@@ -51,6 +51,11 @@ class Config:
     STYLE_PLAN: str = os.getenv("STYLE_PLAN", "")
     EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "")
 
+    # Send to Google Docs: a "Desktop app" OAuth client (Drive API on). Leave unset on
+    # the cloud instance; sign-in redirects to this machine's loopback address.
+    GOOGLE_OAUTH_CLIENT_ID: str = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "")
+    GOOGLE_OAUTH_CLIENT_SECRET: str = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "")
+
     DB_PATH: Path = Path(os.getenv("DB_PATH", "./data/composer.db"))
     PORT: int = int(os.getenv("PORT", "5006"))
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")

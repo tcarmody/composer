@@ -44,6 +44,9 @@ class Draft:
     status: DraftStatus
     created_at: str
     updated_at: str
+    # The Google Doc this draft was last sent to (Send to Google Docs)
+    google_doc_id: str | None = None
+    google_doc_url: str | None = None
 
 
 @dataclass
@@ -117,6 +120,8 @@ def _row_to_draft(row: sqlite3.Row) -> Draft:
         status=row["status"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+        google_doc_id=row["google_doc_id"] if "google_doc_id" in row.keys() else None,
+        google_doc_url=row["google_doc_url"] if "google_doc_url" in row.keys() else None,
     )
 
 
@@ -234,6 +239,18 @@ class DraftsRepository:
             ).fetchone()
             self.db.enqueue_sync(conn, "draft", draft_id)
             return _row_to_draft(row)
+
+    def set_google_doc(self, draft_id: str, doc_id: str | None, url: str | None) -> Draft | None:
+        """Record the Google Doc the draft was sent to. Leaves updated_at alone: the
+        draft's text didn't change."""
+        with self.db.conn() as conn:
+            conn.execute(
+                "UPDATE drafts SET google_doc_id = ?, google_doc_url = ? WHERE id = ?",
+                (doc_id, url, draft_id),
+            )
+            self.db.enqueue_sync(conn, "draft", draft_id)
+            row = conn.execute("SELECT * FROM drafts WHERE id = ?", (draft_id,)).fetchone()
+        return _row_to_draft(row) if row else None
 
     def delete(self, draft_id: str) -> bool:
         with self.db.conn() as conn:

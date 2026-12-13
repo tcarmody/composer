@@ -92,6 +92,7 @@ final class DraftsModel: ObservableObject {
     @Published var pendingDelete: Draft?
     /// The draft whose History sheet is open
     @Published var historyDraftId: String?
+    @Published var googleDocsPhase: GoogleDocsPhase = .idle
 
     let api: APIClient
     private var autosaveTask: Task<Void, Never>?

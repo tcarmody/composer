@@ -6,6 +6,7 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 
 from ..auth import verify_api_key
 from ..read_only import writable
@@ -34,7 +35,7 @@ from ..schemas import (
 )
 from ..services.assist import AssistError, run_assist
 from ..services.assist_check import check_assist
-from ..services import exa_search
+from ..services import exa_search, google_docs
 from ..services.factcheck import LibraryPassage, library_finder, stream_factcheck_sse
 from ..services.readiness import readiness
 from ..services.search import hybrid_search
@@ -345,3 +346,38 @@ async def dismiss_issue(
     if run is None:
         raise HTTPException(status_code=409, detail="This draft hasn't been fact-checked")
     return readiness(draft, run)
+
+
+class GoogleDocRequest(BaseModel):
+    # The draft was sent before: True replaces that Doc's text; False answers 409 with
+    # its link, so the app can ask first
+    replace: bool = False
+
+
+@router.post("/{draft_id}/google-doc", response_model=DraftResponse, dependencies=[writable("draft")])
+async def send_to_google_docs(
+    draft_id: str,
+    payload: GoogleDocRequest,
+    drafts: DraftsRepository = Depends(get_drafts_repo),
+) -> DraftResponse:
+    """Send the draft to Google Docs: a new Doc in the "Composer drafts" folder, or, with
+    replace, new text in the Doc it was sent to before."""
+    draft = drafts.get(draft_id)
+    if not draft:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    if draft.google_doc_id and not payload.replace:
+        raise HTTPException(status_code=409, detail={
+            "code": "google_doc_exists",
+            "message": "This draft is already in Google Docs. Replace that Doc's text?",
+            "url": draft.google_doc_url,
+        })
+    try:
+        sent = await google_docs.send_draft(
+            title=(draft.title or "").strip() or "Untitled draft",
+            body=draft.body,
+            existing_doc_id=draft.google_doc_id,
+        )
+    except google_docs.GoogleError as exc:
+        raise HTTPException(status_code=exc.status, detail={"code": exc.code, "message": str(exc)})
+    updated = drafts.set_google_doc(draft_id, sent.doc_id, sent.url)
+    return DraftResponse.from_draft(updated)

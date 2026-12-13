@@ -126,6 +126,8 @@ private struct GeneralSettingsPane: View {
                     }
                 }
             }
+
+            GoogleSettingsSection()
         }
         .formStyle(.grouped)
         .onAppear {
@@ -153,6 +155,77 @@ private struct GeneralSettingsPane: View {
         case .starting: return .secondary
         case .stopped: return .secondary
         case .failed: return .red
+        }
+    }
+}
+
+// MARK: - Google (Send to Google Docs)
+
+/// The Google account Send to Google Docs uses. Signing in also happens on the first send; this
+/// is where to see the account or sign out.
+private struct GoogleSettingsSection: View {
+    @EnvironmentObject private var app: AppState
+    @State private var status: GoogleStatus?
+    @State private var message: String?
+    @State private var busy = false
+
+    var body: some View {
+        Section("Google Docs") {
+            if let status {
+                if !status.configured {
+                    Text("Sign-in isn't set up on this backend. Add GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET to Composer's .env, then restart it.")
+                        .foregroundStyle(.secondary)
+                } else if status.connected {
+                    LabeledContent("Signed in as", value: status.account ?? "a Google account")
+                    Button("Sign Out") { Task { await signOut() } }.disabled(busy)
+                } else {
+                    Text("Not signed in. Composer creates Docs in a \"Composer drafts\" folder and can reach only what it creates.")
+                        .foregroundStyle(.secondary)
+                    Button("Sign In to Google…") { Task { await signIn() } }.disabled(busy)
+                }
+            } else {
+                Text(message ?? "Checking…").foregroundStyle(.secondary)
+            }
+            if status != nil, let message {
+                Text(message).foregroundStyle(.secondary)
+            }
+        }
+        .task { await refresh() }
+    }
+
+    private func refresh() async {
+        do {
+            status = try await app.api.googleStatus()
+        } catch {
+            message = "Couldn't reach the backend: \(error.localizedDescription)"
+        }
+    }
+
+    private func signIn() async {
+        busy = true
+        defer { busy = false }
+        do {
+            NSWorkspace.shared.open(try await app.api.googleSignIn())
+            message = "Finish signing in in your browser."
+            for _ in 0..<90 {
+                try await Task.sleep(for: .seconds(2))
+                let now = try await app.api.googleStatus()
+                if now.connected { status = now; message = nil; return }
+            }
+            message = "Sign-in didn't finish. Try again."
+        } catch {
+            message = GoogleErrorDetail.from(error)?.message ?? error.localizedDescription
+        }
+    }
+
+    private func signOut() async {
+        busy = true
+        defer { busy = false }
+        do {
+            status = try await app.api.googleSignOut()
+            message = nil
+        } catch {
+            message = error.localizedDescription
         }
     }
 }

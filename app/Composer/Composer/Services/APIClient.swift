@@ -225,6 +225,30 @@ final class APIClient {
         return try await request("/drafts/\(id)", method: "PATCH", body: data)
     }
 
+    // MARK: - Google Docs
+
+    func googleStatus() async throws -> GoogleStatus {
+        try await request("/google/status")
+    }
+
+    /// Starts Google sign-in; returns the consent page to open in the browser.
+    func googleSignIn() async throws -> URL {
+        let response: GoogleSignInResponse = try await request("/google/sign-in", method: "POST")
+        guard let url = URL(string: response.url) else { throw APIError.invalidURL }
+        return url
+    }
+
+    func googleSignOut() async throws -> GoogleStatus {
+        try await request("/google/sign-out", method: "POST")
+    }
+
+    /// Sends the saved draft to Google Docs. A draft sent before answers 409
+    /// `google_doc_exists` unless `replace` is true.
+    func sendDraftToGoogleDocs(id: String, replace: Bool) async throws -> Draft {
+        let body = try JSONSerialization.data(withJSONObject: ["replace": replace])
+        return try await request("/drafts/\(id)/google-doc", method: "POST", body: body)
+    }
+
     func deleteDraft(id: String) async throws {
         let _: EmptyResponse = try await request("/drafts/\(id)", method: "DELETE", allow204: true)
     }
