@@ -35,7 +35,7 @@ dev = [
 package = false
 
 [tool.uv.sources]
-dpcommon = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.1.1.tar.gz" }
+dpcommon = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.2.0.tar.gz" }
 batchstyle = { path = "vendor/style", editable = true }
 
 [tool.pytest.ini_options]
