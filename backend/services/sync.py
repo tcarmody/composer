@@ -220,6 +220,7 @@ ENTITY_COLUMNS = {
         "id", "source", "source_ref", "url", "title", "author",
         "published_at", "promoted_at", "content", "summary",
         "key_points", "keywords", "related_links", "metadata", "archived_at",
+        "briefs",
     ],
     "note": ["id", "title", "body", "created_at", "updated_at"],
     "draft": ["id", "title", "body", "status", "created_at", "updated_at"],
