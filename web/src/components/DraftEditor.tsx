@@ -10,6 +10,7 @@ import {
 import { useReadOnly } from '../lib/readOnly'
 import { cn } from '../lib/utils'
 import { FactCheckPanel } from './FactCheckPanel'
+import { ReadyPanel } from './ReadyPanel'
 import { HistoryPanel } from './HistoryPanel'
 import { StylePanel } from './StylePanel'
 
@@ -62,6 +63,7 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
   } | null>(null)
   const [styleSaving, setStyleSaving] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
+  const [showReady, setShowReady] = useState(false)
 
   useEffect(() => {
     if (!contextMenu) return
@@ -309,6 +311,13 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
             <StatusPicker value={status} onChange={setStatus} disabled={readOnly} />
             <div className="flex-1" />
             <button
+              onClick={() => setShowReady((v) => !v)}
+              className="text-xs border px-3 py-1 rounded-md hover:bg-muted"
+              title="Everything still open before publishing, in one list"
+            >
+              Ready?
+            </button>
+            <button
               onClick={() => startFactCheck(null)}
               disabled={Boolean(factCheck)}
               className="text-xs border px-3 py-1 rounded-md hover:bg-muted disabled:opacity-50"
@@ -374,6 +383,16 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
           onClose={() => setFactCheck(null)}
           onLocate={locateInDraft}
           onOpenItem={onOpenItem}
+        />
+      )}
+      {showReady && (
+        <ReadyPanel
+          draftId={data.id}
+          body={body}
+          savedVersion={data.updated_at}
+          beforeCheck={flushUnsaved}
+          onClose={() => setShowReady(false)}
+          onLocate={locateInDraft}
         />
       )}
       {showHistory && (

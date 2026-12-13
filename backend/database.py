@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Iterator
 
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 
 class Database:
@@ -183,6 +183,19 @@ class Database:
 
                 CREATE INDEX IF NOT EXISTS idx_draft_revisions_draft
                     ON draft_revisions(draft_id, id DESC);
+
+                -- The last whole-draft fact-check of each draft, kept so the Ready tab can
+                -- show it after the panel closes. `body_hash` is the body it checked, so a
+                -- later edit shows as out of date; `result` is the claims and verdicts as
+                -- JSON; `dismissed` is a JSON list of claim ids the writer set aside.
+                -- Local only: never queued for sync. Version 9.
+                CREATE TABLE IF NOT EXISTS factcheck_runs (
+                    draft_id   TEXT PRIMARY KEY REFERENCES drafts(id) ON DELETE CASCADE,
+                    body_hash  TEXT NOT NULL,
+                    result     TEXT NOT NULL,
+                    dismissed  TEXT NOT NULL DEFAULT '[]',
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
 
                 CREATE TABLE IF NOT EXISTS chunks (
                     id           TEXT PRIMARY KEY,

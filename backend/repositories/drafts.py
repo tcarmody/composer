@@ -17,6 +17,8 @@ an undo history for this instance and are never queued for sync.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 import uuid
 from dataclasses import dataclass
@@ -115,6 +117,33 @@ def _row_to_draft(row: sqlite3.Row) -> Draft:
         status=row["status"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+    )
+
+
+# -- fact-check runs -----------------------------------------------------------------------
+
+
+def body_hash(body: str) -> str:
+    """What a stored check remembers of the body it read, to tell when it's out of date."""
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
+@dataclass
+class FactCheckRun:
+    draft_id: str
+    body_hash: str
+    result: dict
+    dismissed: list[str]
+    created_at: str
+
+
+def _row_to_run(row: sqlite3.Row) -> FactCheckRun:
+    return FactCheckRun(
+        draft_id=row["draft_id"],
+        body_hash=row["body_hash"],
+        result=json.loads(row["result"]),
+        dismissed=json.loads(row["dismissed"]),
+        created_at=row["created_at"],
     )
 
 
@@ -346,3 +375,46 @@ class DraftsRepository:
                 (f"-{RETAIN_ALL_DAYS} days",),
             )
             return cur.rowcount
+
+    # -- fact-check runs ---------------------------------------------------------------------
+
+    def record_factcheck(self, draft_id: str, *, body: str, result: dict) -> None:
+        """Keep this whole-draft fact-check as the draft's last, replacing the one before
+        (and what was dismissed in it). Does nothing if the draft is gone."""
+        with self.db.conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO factcheck_runs (draft_id, body_hash, result)
+                SELECT id, ?, ? FROM drafts WHERE id = ?
+                ON CONFLICT(draft_id) DO UPDATE SET
+                    body_hash = excluded.body_hash, result = excluded.result,
+                    dismissed = '[]', created_at = datetime('now')
+                """,
+                (body_hash(body), json.dumps(result), draft_id),
+            )
+
+
+    def last_factcheck(self, draft_id: str) -> FactCheckRun | None:
+        with self.db.conn() as conn:
+            row = conn.execute(
+                "SELECT * FROM factcheck_runs WHERE draft_id = ?", (draft_id,)
+            ).fetchone()
+            return _row_to_run(row) if row else None
+
+
+    def dismiss_claim(self, draft_id: str, claim_id: str, dismissed: bool) -> FactCheckRun | None:
+        """Set a claim of the last fact-check aside, or bring it back. None if there's no run."""
+        with self.db.conn() as conn:
+            row = conn.execute(
+                "SELECT dismissed FROM factcheck_runs WHERE draft_id = ?", (draft_id,)
+            ).fetchone()
+            if row is None:
+                return None
+            ids = [i for i in json.loads(row["dismissed"]) if i != claim_id]
+            if dismissed:
+                ids.append(claim_id)
+            conn.execute(
+                "UPDATE factcheck_runs SET dismissed = ? WHERE draft_id = ?",
+                (json.dumps(ids), draft_id),
+            )
+        return self.last_factcheck(draft_id)

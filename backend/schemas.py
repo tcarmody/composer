@@ -313,6 +313,11 @@ class DraftFactCheckRequest(BaseModel):
     selection: str | None = None
 
 
+class ReadinessDismissRequest(BaseModel):
+    claim_id: str
+    dismissed: bool = True
+
+
 # ─── collections ────────────────────────────────────────
 
 MemberType = Literal["item", "note", "draft"]
