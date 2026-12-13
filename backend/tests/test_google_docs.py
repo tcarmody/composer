@@ -303,3 +303,29 @@ def test_lists_quotes_tables_and_code_keep_their_lines_together():
     assert html.count("<blockquote>") == 1
     assert html.count("<table>") == 1 and "<td>2</td>" in html
     assert "code line 1\ncode line 2" in html
+
+
+def _blocks(html: str) -> list[str]:
+    body = html.split("<body>", 1)[1].split("</body>", 1)[0]
+    return [b for b in body.split("\n") if b]
+
+
+def test_a_blank_line_becomes_an_empty_paragraph():
+    assert _blocks(google_docs.markdown_to_html("One.\n\nTwo.\nThree.")) == [
+        "<p>One.</p>", google_docs.EMPTY_PARAGRAPH, "<p>Two.</p>", "<p>Three.</p>",
+    ]
+
+
+def test_each_blank_line_counts_and_the_ends_are_trimmed():
+    assert _blocks(google_docs.markdown_to_html("\n\nOne.\n\n\nTwo.\n\n")) == [
+        "<p>One.</p>", google_docs.EMPTY_PARAGRAPH, google_docs.EMPTY_PARAGRAPH, "<p>Two.</p>",
+    ]
+
+
+def test_blank_lines_around_a_list_and_inside_code():
+    html = google_docs.markdown_to_html("Intro.\n\n- a\n- b\n\nAfter.\n\n```\nx\n\ny\n```")
+    blocks = _blocks(html)
+    assert blocks[:2] == ["<p>Intro.</p>", google_docs.EMPTY_PARAGRAPH]
+    assert "<p>After.</p>" in blocks
+    assert html.count(google_docs.EMPTY_PARAGRAPH) == 3
+    assert "x\n\ny" in html            # a code block keeps its own blank line
