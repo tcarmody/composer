@@ -91,7 +91,7 @@ The full list is at `/docs` on a running backend.
 
 ## Style checker
 
-Drafts can be checked against The Batch's style guide. The checker is the
+Drafts can be checked against their publication's style guide. The checker is the
 [style tool](https://github.com/tcarmody/style), included as a git submodule at
 `vendor/style` and installed from there, so clone with `--recurse-submodules`
 (or run `git submodule update --init` in an existing clone) before `make setup`.
@@ -109,6 +109,16 @@ that changed. Applying is refused if the draft has changed since the check.
 It uses the Anthropic key from Settings; a Gemini key there offers the Gemini
 models as well. `STYLE_PLAN` sets the default models (see `.env.example`).
 
+**A draft's publication** (The Batch, Data Points, Andrew's letter, or Other) chooses which
+checks it gets: the menu beside Draft/Final sets it, and a draft compiled from a collection
+starts with the collection's (set in the collection's header). A new draft has none, and a
+draft without one isn't checked: nothing is read against The Batch's guide by default. Other
+has no house style, so no style checks. The style tool has a profile only for The Batch so
+far; Data Points and Andrew's letter are refused, with a note, until their guides are written
+(see the style tool's `PLANS.md`). The publication syncs with the draft. Changing it closes the
+open check; the next one reads against the new guide. The Rules view's figures are The Batch's
+(`/style/rules/stats?publication=`).
+
 Each draft's check is kept with the draft (`style_checks`, local only, deleted with the
 draft), saved after every decision and when the reading passes finish, so a restart or deploy
 doesn't lose your decisions. Opening Style on a draft that hasn't changed since its last check
@@ -122,8 +132,10 @@ dismissal record in the `style/` folder beside the database. A rule you keep dis
 question about the guide, not the copy.
 
 ```
-GET    /style/plans                         model choices, the default, the guide in use
-GET    /style/rules/stats                   per rule: shown, approved, edited, dismissed
+GET    /style/plans                         model choices, the default, the guide in use, and
+                                            the publications (which the checker can check)
+GET    /style/rules/stats                   per rule: shown, approved, edited, dismissed, for
+                                            one publication (?publication=, The Batch's)
 POST   /drafts/{id}/style                   start a check, or resume an unchanged draft's last
                                             one unless `fresh` (SSE: started, progress, done)
 GET    /drafts/{id}/style                   the check as it stands
@@ -136,7 +148,7 @@ POST   /drafts/{id}/style/apply             write the accepted changes into the 
 The submodule is pinned to a release tag of the style tool. To update the checker:
 
 ```bash
-make style-update TAG=v0.2.0
+make style-update TAG=v0.3.0
 ```
 
 That checks out the tag, confirms it matches the version in style's `pyproject.toml`, relocks,
@@ -199,9 +211,12 @@ appears in the draft:
   selection isn't kept.
 - **Spelling and grammar** from the proofreader, on the Mac. The web panel says it isn't checked
   there.
+- **Style**, from the draft's last style check for its publication: how many flags are still
+  open, or that it was never run or is out of date. A draft without a publication, set to
+  Other, or for a publication the checker can't check yet says so instead. Style isn't run
+  from here; open Style to run it.
 - **What wasn't checked**, in plain words: a fact-check never run, one made before the latest
-  edit ("out of date"), claims past the first eight, and style. Style isn't run here yet: it
-  waits until a draft has a publication to check against.
+  edit ("out of date"), claims past the first eight, and the style notes above.
 
 **Check** saves the draft, then runs the fact-check only if it's missing or out of date. Click a
 claim to select it in the draft; on the Mac, **Apply** puts in a correction and **Fix** a

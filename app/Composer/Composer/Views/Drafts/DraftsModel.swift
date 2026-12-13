@@ -95,7 +95,7 @@ final class DraftsModel: ObservableObject {
     @Published var googleDocsPhase: GoogleDocsPhase = .idle
 
     let api: APIClient
-    private var autosaveTask: Task<Void, Never>?
+    var autosaveTask: Task<Void, Never>?
     private let autosaveDelay: Duration = .milliseconds(1200)
     private var factCheckTask: Task<Void, Never>?
 

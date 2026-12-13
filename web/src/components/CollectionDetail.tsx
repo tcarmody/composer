@@ -19,10 +19,13 @@ import {
   createInlineNote,
   deleteCollection,
   getCollection,
+  patchCollection,
+  PUBLICATIONS,
   removeCollectionMember,
   reorderCollection,
   type MemberType,
   type OutlineNode,
+  type Publication,
 } from '../lib/api'
 import { useReadOnly } from '../lib/readOnly'
 
@@ -69,6 +72,16 @@ export function CollectionDetail({ collectionId, onDeleted }: Props) {
   const removeMutation = useMutation({
     mutationFn: ({ type, id }: { type: MemberType; id: string }) =>
       removeCollectionMember(collectionId!, type, id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['collection', collectionId] })
+      qc.invalidateQueries({ queryKey: ['collections'] })
+    },
+  })
+
+  // The publication drafts compiled from this collection start with
+  const publicationMutation = useMutation({
+    mutationFn: (p: Publication) =>
+      patchCollection(collectionId!, { default_publication: p }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['collection', collectionId] })
       qc.invalidateQueries({ queryKey: ['collections'] })
@@ -148,9 +161,30 @@ export function CollectionDetail({ collectionId, onDeleted }: Props) {
             </button>
           )}
         </div>
-        <div className="text-xs text-muted-foreground">
-          {data.collection.member_count} item
-          {data.collection.member_count === 1 ? '' : 's'}
+        <div className="text-xs text-muted-foreground flex items-center gap-3">
+          <span>
+            {data.collection.member_count} item
+            {data.collection.member_count === 1 ? '' : 's'}
+          </span>
+          <select
+            value={data.collection.default_publication ?? ''}
+            onChange={(e) => publicationMutation.mutate(e.target.value as Publication)}
+            disabled={readOnly || publicationMutation.isPending}
+            aria-label="Publication for drafts compiled from this collection"
+            title="The publication drafts compiled from this collection start with"
+            className="border rounded-md px-2 py-0.5 bg-background"
+          >
+            {!data.collection.default_publication && (
+              <option value="" disabled>
+                Publication…
+              </option>
+            )}
+            {PUBLICATIONS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
         </div>
       </header>
 

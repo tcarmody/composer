@@ -15,7 +15,7 @@ export function RuleStatsSection() {
   const [span, setSpan] = useState<Span>('all_time')
   const { data, isLoading, error } = useQuery({
     queryKey: ['style-rule-stats'],
-    queryFn: getStyleRuleStats,
+    queryFn: () => getStyleRuleStats(),
   })
   const rows = (data?.rules ?? [])
     .map((r) => ({ ...r, n: r[span] as RuleFigures }))

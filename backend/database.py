@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Iterator
 
 
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 
 class Database:
@@ -259,11 +259,15 @@ class Database:
             """)
             # Columns added after a table was first created. Version 11: items.briefs,
             # the newsletter briefs DataPoints sent with the item (JSON list). Version 12:
-            # the Google Doc a draft was sent to.
+            # the Google Doc a draft was sent to. Version 13: the publication a draft is for,
+            # which chooses its style checks, and a collection's default for drafts compiled
+            # from it.
             for table, column, decl in (
                 ("items", "briefs", "TEXT"),
                 ("drafts", "google_doc_id", "TEXT"),
                 ("drafts", "google_doc_url", "TEXT"),
+                ("drafts", "publication", "TEXT"),
+                ("collections", "default_publication", "TEXT"),
             ):
                 have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
                 if column not in have:

@@ -66,7 +66,7 @@ def model(monkeypatch):
 
 
 def make_draft(client, body=DRAFT):
-    r = client.post("/drafts", json={"title": "GPT-6", "body": body})
+    r = client.post("/drafts", json={"title": "GPT-6", "body": body, "publication": "the-batch"})
     assert r.status_code == 201, r.text
     return r.json()["id"]
 

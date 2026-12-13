@@ -225,9 +225,9 @@ ENTITY_COLUMNS = {
     "note": ["id", "title", "body", "created_at", "updated_at"],
     "draft": [
         "id", "title", "body", "status", "created_at", "updated_at",
-        "google_doc_id", "google_doc_url",
+        "google_doc_id", "google_doc_url", "publication",
     ],
-    "collection": ["id", "name", "description", "created_at"],
+    "collection": ["id", "name", "description", "created_at", "default_publication"],
 }
 
 

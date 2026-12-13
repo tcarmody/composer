@@ -171,11 +171,22 @@ class NoteListResponse(BaseModel):
 
 DraftStatus = Literal["wip", "final"]
 
+# The publication a draft is for, which chooses the style checks it gets. "other" has none.
+# The ids match the style checker's profile ids (vendor/style/profiles).
+Publication = Literal["the-batch", "data-points", "andrews-letter", "other"]
+PUBLICATION_NAMES: dict[str, str] = {
+    "the-batch": "The Batch",
+    "data-points": "Data Points",
+    "andrews-letter": "Andrew's letter",
+    "other": "Other",
+}
+
 
 class DraftCreateRequest(BaseModel):
     title: str | None = None
     body: str = ""
     status: DraftStatus = "wip"
+    publication: Publication | None = None
 
 
 # What made a body change sent by a client: the writer's own typing (the default), an AI
@@ -189,6 +200,7 @@ class DraftPatchRequest(BaseModel):
     body: str | None = None
     status: DraftStatus | None = None
     origin: PatchOrigin = "edit"
+    publication: Publication | None = None
 
 
 class DraftResponse(BaseModel):
@@ -201,6 +213,7 @@ class DraftResponse(BaseModel):
     # The Google Doc this draft was last sent to, if any
     google_doc_id: str | None = None
     google_doc_url: str | None = None
+    publication: Publication | None = None
 
     @classmethod
     def from_draft(cls, draft: Draft) -> "DraftResponse":
@@ -213,6 +226,7 @@ class DraftResponse(BaseModel):
             updated_at=draft.updated_at,
             google_doc_id=draft.google_doc_id,
             google_doc_url=draft.google_doc_url,
+            publication=draft.publication,
         )
 
 
@@ -334,11 +348,13 @@ MemberType = Literal["item", "note", "draft"]
 class CollectionCreateRequest(BaseModel):
     name: str
     description: str | None = None
+    default_publication: Publication | None = None
 
 
 class CollectionPatchRequest(BaseModel):
     name: str | None = None
     description: str | None = None
+    default_publication: Publication | None = None
 
 
 class CollectionResponse(BaseModel):
@@ -347,6 +363,7 @@ class CollectionResponse(BaseModel):
     description: str | None
     created_at: str
     member_count: int
+    default_publication: Publication | None = None
 
     @classmethod
     def from_collection(cls, c: Collection) -> "CollectionResponse":
@@ -356,6 +373,7 @@ class CollectionResponse(BaseModel):
             description=c.description,
             created_at=c.created_at,
             member_count=c.member_count,
+            default_publication=c.default_publication,
         )
 
 

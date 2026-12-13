@@ -12,11 +12,15 @@ struct Collection: Decodable, Identifiable, Hashable {
     let description: String?
     let createdAt: String
     let memberCount: Int
+    /// The publication drafts compiled from it start with
+    var defaultPublicationId: String? = nil
+    var defaultPublication: Publication? { defaultPublicationId.flatMap(Publication.init(rawValue:)) }
 
     enum CodingKeys: String, CodingKey {
         case id, name, description
         case createdAt = "created_at"
         case memberCount = "member_count"
+        case defaultPublicationId = "default_publication"
     }
 }
 

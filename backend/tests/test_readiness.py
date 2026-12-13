@@ -7,7 +7,7 @@ wasn't checked. An edit makes the kept check out of date; POST runs it again onl
 import json
 
 from backend.services import factcheck
-from backend.services.readiness import STYLE_NOT_CHECKED
+from backend.services.style import NO_PUBLICATION
 
 from .test_factcheck_library import RoutingProvider, reply, text, use  # noqa: F401  (fixture)
 
@@ -64,7 +64,7 @@ def test_a_draft_never_checked_lists_the_gaps(client):
     assert r["ready"] is False
     assert r["factcheck"] == {"status": "never"}
     assert r["issues"] == []
-    assert r["gaps"] == ["Fact-check not run.", STYLE_NOT_CHECKED]
+    assert r["gaps"] == ["Fact-check not run.", NO_PUBLICATION]
 
 
 def test_open_claims_are_listed_in_draft_order(client, use):
@@ -84,7 +84,7 @@ def test_open_claims_are_listed_in_draft_order(client, use):
     assert water["suggested_correction"] == "Water boils at 100 C at sea level"
     assert water["reason"] == "It boils at 100 C."
     assert r["open"] == 2 and r["ready"] is False
-    assert r["gaps"] == [STYLE_NOT_CHECKED]
+    assert r["gaps"] == [NO_PUBLICATION]
 
 
 def test_an_edit_makes_the_check_out_of_date(client, use):

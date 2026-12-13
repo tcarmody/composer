@@ -18,6 +18,27 @@ extension DraftsModel {
         return editorState.currentMarkdown != checked || (styleCheck?.stale ?? false)
     }
 
+    /// Change which publication the draft is for. Unsaved edits are saved with it, and a style
+    /// check made for the old publication is closed: the next one reads against the new guide.
+    func setPublication(_ publication: Publication) {
+        guard case .editing(let draft, _, _) = editorState, draft.publication != publication else { return }
+        autosaveTask?.cancel()
+        Task { [weak self] in
+            guard let self else { return }
+            if self.isDirty { await self.saveNow() }
+            guard case .editing(let saved, let attributed, let markdown) = self.editorState else { return }
+            do {
+                let updated = try await self.api.patchDraft(id: saved.id, publication: publication)
+                self.editorState = .editing(updated, attributed, markdown)
+                if !self.isStyleIdle { self.cancelStyleCheck() }
+                self.refreshList()
+                if self.isReadyPanelOpen, !self.isReadinessChecking { self.refreshReadiness() }
+            } catch {
+                self.styleNotice = error.localizedDescription
+            }
+        }
+    }
+
     func loadStylePlans() {
         Task { [weak self] in
             guard let self else { return }

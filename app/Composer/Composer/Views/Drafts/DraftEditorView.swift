@@ -493,6 +493,7 @@ struct DraftEditorView: View {
             .fixedSize()
             .labelsHidden()
             .accessibilityLabel("Draft status")
+            publicationMenu(draft: draft)
             Spacer()
             if model.isDirty {
                 Circle()
@@ -505,6 +506,30 @@ struct DraftEditorView: View {
         }
         .padding(Spacing.large)
         .composerSurface(.chrome)
+    }
+
+    /// Which publication the draft is for, which chooses its style checks.
+    private func publicationMenu(draft: Draft) -> some View {
+        Menu {
+            ForEach(Publication.allCases, id: \.self) { p in
+                Button {
+                    model.setPublication(p)
+                } label: {
+                    if draft.publication == p {
+                        Label(p.label, systemImage: "checkmark")
+                    } else {
+                        Text(p.label)
+                    }
+                }
+            }
+        } label: {
+            Text(draft.publication?.label ?? "Publication…")
+                .foregroundStyle(draft.publication == nil ? .secondary : .primary)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("The publication this draft is for, which chooses its style checks")
+        .accessibilityLabel("Publication")
     }
 
     private func compactTitleBar(draft: Draft) -> some View {
@@ -530,6 +555,7 @@ struct DraftEditorView: View {
             .fixedSize()
             .labelsHidden()
             .accessibilityLabel("Draft status")
+            publicationMenu(draft: draft)
             sourcesButton
             Menu {
                 Section("Assist") {

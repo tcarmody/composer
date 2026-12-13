@@ -25,6 +25,8 @@ class Collection:
     description: str | None
     created_at: str
     member_count: int
+    # The publication drafts compiled from it start with, or None
+    default_publication: str | None = None
 
 
 @dataclass
@@ -58,6 +60,9 @@ def _row_to_collection(row: sqlite3.Row) -> Collection:
         description=row["description"],
         created_at=row["created_at"],
         member_count=row["member_count"] if "member_count" in row.keys() else 0,
+        default_publication=(
+            row["default_publication"] if "default_publication" in row.keys() else None
+        ),
     )
 
 
@@ -87,12 +92,16 @@ class CollectionsRepository:
 
     # ─── collections ────────────────────────────────────
 
-    def create(self, *, name: str, description: str | None = None) -> Collection:
+    def create(
+        self, *, name: str, description: str | None = None,
+        default_publication: str | None = None,
+    ) -> Collection:
         collection_id = f"cmp-coll-{uuid.uuid4().hex[:12]}"
         with self.db.conn() as conn:
             conn.execute(
-                "INSERT INTO collections (id, name, description) VALUES (?, ?, ?)",
-                (collection_id, name, description),
+                "INSERT INTO collections (id, name, description, default_publication) "
+                "VALUES (?, ?, ?, ?)",
+                (collection_id, name, description, default_publication),
             )
             self.db.enqueue_sync(conn, "collection", collection_id)
         return self.get(collection_id)  # type: ignore[return-value]
@@ -130,9 +139,13 @@ class CollectionsRepository:
         *,
         name: str | None = None,
         description: str | None = None,
+        default_publication: str | None = None,
     ) -> Collection | None:
         sets: list[str] = []
         params: list[object] = []
+        if default_publication is not None:
+            sets.append("default_publication = ?")
+            params.append(default_publication)
         if name is not None:
             sets.append("name = ?")
             params.append(name)
