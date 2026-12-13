@@ -6,7 +6,21 @@ See [COMPOSER_ARCHITECTURE.md](COMPOSER_ARCHITECTURE.md) for the full plan.
 
 ## Status
 
-Phase 1: ingest + library. Items can be pushed into `/v1/ingest/items` (idempotent on `source + source_ref`), listed/filtered/searched through `/items`, archived and deleted. The web UI is a two-pane library: list on the left, detail on the right.
+In daily use. The Mac app leads and the web app follows it; the backend runs on the Mac,
+with a copy on Railway that the Mac syncs to and that serves the web app.
+
+- **Library:** articles promoted from DataPoints (`/v1/ingest/items`, idempotent on
+  `source + source_ref`), with their summaries, key points, and newsletter briefs. Items can
+  be refreshed from DataPoints, re-fetched, summarized, archived, and deleted.
+- **Notes, collections, and drafts.** A collection is an ordered outline of items, notes, and
+  drafts that compiles into a draft. Drafts keep their revision history and their sources.
+- **Ask:** chat over the library, notes, and drafts, with citations (hybrid search: SQLite
+  FTS5 plus Voyage embeddings).
+- **Drafts are checked** by AI Assist, a fact-check (library first, then the web), the Batch
+  style checker, and a Ready panel that gathers what's still open.
+- **Out:** Markdown and HTML export, and Send to Google Docs on the Mac.
+- **Sync:** the Mac pushes notes, drafts, and collections to the cloud copy and pulls down
+  items promoted there.
 
 ## Quick start
 
@@ -56,14 +70,24 @@ POST /v1/ingest/items/batch    same, array payload
 GET  /v1/health                public
 ```
 
-Internal (consumed by the web UI, guarded by `X-API-Key`):
+Internal (consumed by the Mac and web apps, guarded by `X-API-Key`), by area:
 
 ```
-GET    /items?q=&archived=&limit=&offset=
-GET    /items/{id}
-PATCH  /items/{id}             body: { archived: true | false }
-DELETE /items/{id}
+/items             list, get, archive, delete; refresh, fetch-content, summarize
+/notes             CRUD
+/collections       CRUD; members, inline notes, reorder, compile into a draft
+/drafts            CRUD; append, revisions, sources, assist, factcheck, readiness,
+                   style (check, decide, apply, rewrite), google-doc
+/style             plans, rule stats
+/google            sign-in status, sign-in, sign-out (Mac)
+/v1/search         hybrid search
+/v1/chat           Ask, streamed
+/v1/settings       LLM keys
+/v1/admin          reindex, sync status and full sync, database export
+/v1/sync           the cloud copy's side of sync
 ```
+
+The full list is at `/docs` on a running backend.
 
 ## Style checker
 
@@ -233,26 +257,34 @@ first name changed there goes unreported.
 ```
 backend/
   config.py           env + shared app state
-  database.py         sqlite + schema (items + FTS5)
+  database.py         SQLite schema and column migrations (items, notes, drafts,
+                      collections, chunks + FTS5, sync outbox)
   auth.py             X-API-Key + X-Ingest-Key guards
+  read_only.py        the cloud copy's write guard
   schemas.py          pydantic models
   repositories/       thin SQL wrappers
-  routes/             fastapi routers (health, ingest, items)
+  routes/             FastAPI routers, one per area above
+  services/           the work: compile, search and indexing, chat, assist,
+                      factcheck, readiness, style, summarizer, sync, google_docs
   server.py           app factory, lifespan, CORS
+  tests/              pytest
+app/Composer/         the SwiftUI Mac app (see "Mac app")
 web/
   src/
     lib/api.ts        typed fetch client
-    components/       Library (list + detail panes)
+    components/       Library, Collections, Notes, Drafts, Ask, and their panels
+vendor/style/         the Batch style checker (git submodule)
 scripts/
   seed_fixtures.sh    5 sample items via curl
-data/                 sqlite lives here (gitignored)
+  pull_cloud_db.py    copy the cloud database down
+data/                 SQLite and secrets.json live here (gitignored)
 ```
 
 ## Auth
 
 Two keys, both optional in dev (unset = open):
 
-- `AUTH_API_KEY` — frontend → backend (`/items/*`)
+- `AUTH_API_KEY` — the apps → backend (every internal route)
 - `COMPOSER_INGEST_KEY` — DataPoints → Composer (`/v1/ingest/*`)
 
 Copy `.env.example` to `.env` to set them.
