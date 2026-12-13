@@ -25,6 +25,12 @@ from backend.repositories import (
 from backend.services import llm
 
 
+@pytest.fixture(autouse=True)
+def no_exa(monkeypatch):
+    """A developer's own Exa key must never send a test's claims to Exa."""
+    monkeypatch.delenv("EXA_API_KEY", raising=False)
+
+
 @pytest.fixture
 def db(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "composer.db")

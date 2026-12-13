@@ -34,6 +34,7 @@ from ..schemas import (
 )
 from ..services.assist import AssistError, run_assist
 from ..services.assist_check import check_assist
+from ..services import exa_search
 from ..services.factcheck import LibraryPassage, library_finder, stream_factcheck_sse
 from ..services.readiness import readiness
 from ..services.search import hybrid_search
@@ -271,6 +272,7 @@ async def factcheck_draft(
             draft_body=draft.body,
             selection=payload.selection,
             find_evidence=_library_finder(draft_id, drafts, chunks, items, notes),
+            search_web=exa_search.searcher(),
             # A whole-draft check is kept for the Ready tab; a selection's isn't
             on_done=(
                 (lambda result: drafts.record_factcheck(draft_id, body=draft.body, result=result))
@@ -315,6 +317,7 @@ async def run_readiness(
                 draft_body=draft.body,
                 selection=None,
                 find_evidence=_library_finder(draft_id, drafts, chunks, items, notes),
+                search_web=exa_search.searcher(),
                 on_done=lambda result: drafts.record_factcheck(
                     draft_id, body=draft.body, result=result
                 ),
