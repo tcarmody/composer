@@ -265,3 +265,41 @@ def test_an_older_database_gains_the_draft_columns(tmp_path):
     conn.close()
     draft = DraftsRepository(Database(path, track_sync=False)).get("d1")
     assert draft.title == "Old" and draft.google_doc_id is None
+
+
+def test_each_line_is_a_paragraph_as_in_the_editor():
+    # The Mac editor writes one line per paragraph, with no blank line between
+    html = google_docs.markdown_to_html("First paragraph.\n**What’s new:** Second.\nThird.")
+    assert html.count("<p>") == 3
+    assert "<p><strong>What’s new:</strong> Second.</p>" in html
+
+
+def test_pasted_bullets_become_a_list():
+    # As a draft pasted from a web page stores them: tabs, a bullet, and empty bold around it
+    body = (
+        "Intro line.\n"
+        "**\t•\t****Input/output:** Text and images in\n"
+        "**\t•\t****Knowledge cutoff:** May 18, 2026\n"
+        "\t•\tPlain pasted bullet\n"
+        "After the list."
+    )
+    html = google_docs.markdown_to_html(body)
+    assert "<ul>" in html and html.count("<li>") == 3
+    assert "<li><strong>Input/output:</strong> Text and images in</li>" in html
+    assert "<li>Plain pasted bullet</li>" in html
+    assert "•" not in html and "**" not in html
+    assert "<p>After the list.</p>" in html
+
+
+def test_lists_quotes_tables_and_code_keep_their_lines_together():
+    body = (
+        "- one\n- two\n"
+        "> quoted\n> still quoted\n"
+        "| a | b |\n|---|---|\n| 1 | 2 |\n"
+        "```\ncode line 1\ncode line 2\n```"
+    )
+    html = google_docs.markdown_to_html(body)
+    assert html.count("<ul>") == 1 and html.count("<li>") == 2
+    assert html.count("<blockquote>") == 1
+    assert html.count("<table>") == 1 and "<td>2</td>" in html
+    assert "code line 1\ncode line 2" in html
