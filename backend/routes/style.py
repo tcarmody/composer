@@ -2,7 +2,11 @@
 
     GET    /style/plans                          model choices, the default, the guide in use,
                                                  and the checker's version
-    POST   /drafts/{id}/style                    start a check; streams it as it fills in (SSE)
+    GET    /style/rules/stats                    how often each rule's flags were shown,
+                                                 approved, edited, and dismissed
+    POST   /drafts/{id}/style                    start a check, or resume the draft's last one
+                                                 if the draft hasn't changed since (unless
+                                                 `fresh`); streams it as it fills in (SSE)
     GET    /drafts/{id}/style                    the check as it stands
     POST   /drafts/{id}/style/flags/{flag_id}    approve | dismiss | settle | edit | reopen |
                                                  regenerate
@@ -39,6 +43,7 @@ router = APIRouter(tags=["style"], dependencies=[Depends(verify_api_key)])
 class StyleStartRequest(BaseModel):
     plan: str | None = None       # an id from GET /style/plans; empty means the default
     use_model: bool = True        # False: the mechanical fixes and the safety check only
+    fresh: bool = False           # True: a new check even if the draft hasn't changed
 
 
 class StyleDecisionRequest(BaseModel):
@@ -71,6 +76,11 @@ async def style_plans() -> dict:
     return await asyncio.to_thread(style.plans)
 
 
+@router.get("/style/rules/stats")
+async def style_rule_stats() -> dict:
+    return await asyncio.to_thread(style.rule_stats)
+
+
 @router.post("/drafts/{draft_id}/style")
 async def start_style_check(
     draft_id: str,
@@ -80,7 +90,7 @@ async def start_style_check(
     body = _draft_body(drafts, draft_id)
     try:
         check = await asyncio.to_thread(style.start, draft_id, body, payload.plan,
-                                        payload.use_model)
+                                        payload.use_model, payload.fresh)
     except style.StyleError as e:
         raise _refuse(e) from e
 

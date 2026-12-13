@@ -32,6 +32,8 @@ import { cn } from '../lib/utils'
 interface Props {
   draftId: string
   plan: string
+  /** Start over even if the draft hasn't changed (Check again); otherwise resume its last check */
+  fresh: boolean
   checkedBody: string
   currentBody: string
   onClose: () => void
@@ -43,6 +45,7 @@ interface Props {
 export function StylePanel({
   draftId,
   plan,
+  fresh,
   checkedBody,
   currentBody,
   onClose,
@@ -101,6 +104,7 @@ export function StylePanel({
         for await (const ev of streamStyleCheck({
           draftId,
           plan: plan || null,
+          fresh,
           signal: controller.signal,
         })) {
           if (cancelled) break
@@ -126,7 +130,7 @@ export function StylePanel({
       cancelled = true
       controller.abort()
     }
-  }, [draftId, plan])
+  }, [draftId, plan, fresh])
 
   const stale = currentBody !== checkedBody || Boolean(check?.stale)
 

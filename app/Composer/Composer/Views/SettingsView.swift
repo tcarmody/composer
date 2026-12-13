@@ -5,7 +5,7 @@ struct SettingsView: View {
     @AppStorage("settingsSelectedTab") private var selectedTab: SettingsTab = .general
 
     enum SettingsTab: String, Hashable {
-        case general, ai, appearance, editor
+        case general, ai, appearance, editor, style
     }
 
     var body: some View {
@@ -25,6 +25,10 @@ struct SettingsView: View {
             EditorSettingsPane()
                 .tabItem { Label("Editor", systemImage: "square.and.pencil") }
                 .tag(SettingsTab.editor)
+
+            StyleSettingsPane()
+                .tabItem { Label("Style", systemImage: "textformat.abc") }
+                .tag(SettingsTab.style)
         }
         .frame(width: 520, height: 540)
         .environmentObject(app)
@@ -451,4 +455,94 @@ private struct EditorSettingsPane: View {
 #Preview {
     SettingsView()
         .environmentObject(AppState())
+}
+
+// MARK: - Style (how each rule fares)
+
+/// How often each style rule's flags were shown, and what you did with them, from the checker's
+/// dismissal record. A rule you keep dismissing is a question about the guide, not the copy.
+private struct StyleSettingsPane: View {
+    @EnvironmentObject private var app: AppState
+    @State private var stats: RuleStatsResponse?
+    @State private var error: String?
+    @State private var recent = false
+
+    private var rows: [(RuleStatsResponse.Rule, RuleStatsResponse.Figures)] {
+        (stats?.rules ?? [])
+            .map { ($0, recent ? $0.last30Days : $0.allTime) }
+            .filter { $0.1.shown > 0 || $0.1.decided > 0 }
+            .sorted { a, b in
+                let ra = a.1.dismissalRate ?? 0, rb = b.1.dismissalRate ?? 0
+                return ra != rb ? ra > rb : a.1.decided > b.1.decided
+            }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Span", selection: $recent) {
+                    Text("All time").tag(false)
+                    Text("Last 30 days").tag(true)
+                }
+                .pickerStyle(.segmented)
+                if let error {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                } else if stats == nil {
+                    ProgressView().controlSize(.small)
+                } else if rows.isEmpty {
+                    Text(recent ? "Nothing in the last 30 days."
+                                : "No style flags yet. Run a style check and decide its flags, and the counts start here.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 6) {
+                        GridRow {
+                            Text("Rule").gridColumnAlignment(.leading)
+                            Text("Shown"); Text("Approved"); Text("Edited"); Text("Dismissed"); Text("Accepted")
+                        }
+                        .font(.caption.bold())
+                        .foregroundStyle(.secondary)
+                        Divider().gridCellUnsizedAxes(.horizontal)
+                        ForEach(rows, id: \.0.id) { rule, n in
+                            GridRow {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(rule.ruleId)
+                                    if !rule.guide.isEmpty {
+                                        Text(rule.guide).font(.caption2).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Text("\(n.shown)"); Text("\(n.approved)"); Text("\(n.edited)")
+                                Text("\(n.dismissed)")
+                                    .foregroundStyle(oftenDismissed(n) ? .orange : .primary)
+                                Text(n.acceptanceRate.map { "\(Int(($0 * 100).rounded()))%" } ?? "—")
+                            }
+                            .font(.caption)
+                            .monospacedDigit()
+                        }
+                    }
+                }
+            } header: {
+                Text("Style rules")
+            } footer: {
+                Text("Accepted is approved or edited, out of those decided. Most dismissed first.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .task { await load() }
+    }
+
+    private func oftenDismissed(_ n: RuleStatsResponse.Figures) -> Bool {
+        n.dismissed >= (stats?.threshold ?? 3) && (n.dismissalRate ?? 0) > 0.5
+    }
+
+    private func load() async {
+        do {
+            stats = try await app.api.styleRuleStats()
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
 }

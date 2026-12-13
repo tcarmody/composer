@@ -228,3 +228,42 @@ extension APIError {
         return errorDescription ?? "Request failed"
     }
 }
+
+/// GET /style/rules/stats: how each rule has fared, from the checker's dismissal record.
+struct RuleStatsResponse: Decodable {
+    struct Figures: Decodable, Equatable {
+        let shown: Int
+        let approved: Int
+        let edited: Int
+        let dismissed: Int
+        let decided: Int
+        /// Approved or edited, out of those decided; nil before any decision
+        let acceptanceRate: Double?
+        let dismissalRate: Double?
+
+        enum CodingKeys: String, CodingKey {
+            case shown, approved, edited, dismissed, decided
+            case acceptanceRate = "acceptance_rate"
+            case dismissalRate = "dismissal_rate"
+        }
+    }
+
+    struct Rule: Decodable, Identifiable {
+        let ruleId: String
+        let guide: String
+        let allTime: Figures
+        let last30Days: Figures
+
+        var id: String { ruleId }
+
+        enum CodingKeys: String, CodingKey {
+            case guide
+            case ruleId = "rule_id"
+            case allTime = "all_time"
+            case last30Days = "last_30_days"
+        }
+    }
+
+    let rules: [Rule]
+    let threshold: Int
+}

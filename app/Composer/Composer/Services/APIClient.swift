@@ -623,9 +623,17 @@ final class APIClient {
     /// Start a style check. The backend answers once the mechanical fixes are made
     /// (`started`), reports as the reading passes come back (`progress`), and sends the
     /// whole check again when they have finished (`done`).
+    /// How often each style rule's flags were shown, approved, edited, and dismissed.
+    func styleRuleStats() async throws -> RuleStatsResponse {
+        try await request("/style/rules/stats")
+    }
+
+    /// Start a style check, or resume the draft's last one if the draft hasn't changed since,
+    /// unless `fresh`.
     func streamStyleCheck(
         draftId: String,
-        plan: String?
+        plan: String?,
+        fresh: Bool = false
     ) -> AsyncThrowingStream<StyleStreamEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
@@ -642,6 +650,7 @@ final class APIClient {
                     }
                     var payload: [String: Any] = [:]
                     if let plan, !plan.isEmpty { payload["plan"] = plan }
+                    if fresh { payload["fresh"] = true }
                     req.httpBody = try JSONSerialization.data(withJSONObject: payload)
                     // The reading passes take as long as the slowest; a rewrite longer still.
                     req.timeoutInterval = 600
