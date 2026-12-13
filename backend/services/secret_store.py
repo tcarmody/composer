@@ -25,6 +25,8 @@ _KNOWN_KEYS: dict[str, str] = {
     "voyage": "VOYAGE_API_KEY",
     # Optional: offers the Gemini models in the style checker
     "gemini": "GEMINI_API_KEY",
+    # Optional: Exa web search (exa.ai)
+    "exa": "EXA_API_KEY",
 }
 
 _LOCK = threading.Lock()
