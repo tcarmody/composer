@@ -8,8 +8,11 @@ from fastapi.responses import StreamingResponse
 
 from ..auth import verify_api_key
 from ..read_only import writable
-from ..config import get_drafts_repo
+from ..config import get_chunks_repo, get_drafts_repo, get_items_repo, get_notes_repo
 from ..repositories import DraftsRepository
+from ..repositories.chunks import ChunksRepository
+from ..repositories.items import ItemRepository
+from ..repositories.notes import NotesRepository
 from ..schemas import (
     AssistCheck,
     DraftAppendRequest,
@@ -28,7 +31,8 @@ from ..schemas import (
 )
 from ..services.assist import AssistError, run_assist
 from ..services.assist_check import check_assist
-from ..services.factcheck import stream_factcheck_sse
+from ..services.factcheck import LibraryPassage, library_finder, stream_factcheck_sse
+from ..services.search import hybrid_search
 from ..services.indexer import deindex, index_draft
 
 router = APIRouter(
@@ -217,14 +221,38 @@ async def factcheck_draft(
     draft_id: str,
     payload: DraftFactCheckRequest,
     drafts: DraftsRepository = Depends(get_drafts_repo),
+    chunks: ChunksRepository = Depends(get_chunks_repo),
+    items: ItemRepository = Depends(get_items_repo),
+    notes: NotesRepository = Depends(get_notes_repo),
 ) -> StreamingResponse:
     draft = drafts.get(draft_id)
     if not draft:
         raise HTTPException(status_code=404, detail="Draft not found")
+
+    async def search_library(claim: str, limit: int) -> list[LibraryPassage]:
+        hits, _ = await hybrid_search(
+            query=claim, source_types=["item"], limit=limit,
+            chunks_repo=chunks, items_repo=items, notes_repo=notes, drafts_repo=drafts,
+        )
+        return [
+            LibraryPassage(
+                item_id=h.chunk.source_id,
+                title=h.source_title or "Untitled item",
+                url=h.source_url,
+                text=h.chunk.content,
+            )
+            for h in hits
+        ]
+
+    find_evidence = library_finder(
+        source_item_ids=[s.item_id for s in drafts.list_sources(draft_id)],
+        search=search_library,
+    )
     return StreamingResponse(
         stream_factcheck_sse(
             draft_body=draft.body,
             selection=payload.selection,
+            find_evidence=find_evidence,
         ),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},

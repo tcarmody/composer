@@ -5,12 +5,14 @@ import { cn } from '../lib/utils'
 
 interface Props {
   onQuoteCreated?: (kind: QuoteKind, id: string) => void
+  /** The item to show on opening, e.g. from a fact-check's library source */
+  initialSelectedId?: string | null
 }
 
-export function Library({ onQuoteCreated }: Props) {
+export function Library({ onQuoteCreated, initialSelectedId = null }: Props) {
   const [query, setQuery] = useState('')
   const [archived, setArchived] = useState(false)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId)
 
   return (
     <div className="flex h-[calc(100vh-65px)]">

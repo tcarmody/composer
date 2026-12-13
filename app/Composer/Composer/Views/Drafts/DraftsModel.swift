@@ -66,6 +66,9 @@ final class DraftsModel: ObservableObject {
     @Published var sources: [DraftSource] = []
     @Published var factCheckPhase: FactCheckPhase = .idle
     @Published var factCheckClaims: [FactCheckClaimState] = []
+    /// From the done event: claims the library bore on, and claims past the cap left unchecked
+    @Published var factCheckFoundInLibrary = 0
+    @Published var factCheckUnchecked: [String] = []
     /// Where the fact-checked passage starts in the editor's text
     var factCheckBase = 0
     // Style check: see DraftsModel+Style.swift
@@ -365,6 +368,8 @@ final class DraftsModel: ObservableObject {
         guard case .editing(let draft, _, _) = editorState else { return }
         factCheckTask?.cancel()
         factCheckClaims = []
+        factCheckFoundInLibrary = 0
+        factCheckUnchecked = []
         factCheckBase = selection == nil ? 0 : selectionLocation
         factCheckPhase = .extracting(selection: selection)
         let stream = api.streamFactCheck(draftId: draft.id, selection: selection)
@@ -411,15 +416,18 @@ final class DraftsModel: ObservableObject {
                 )
             }
             factCheckPhase = .verifying
-        case .verdict(let claimId, let verdict, let explanation, let correction, let sources):
+        case .verdict(let claimId, let verdict, let explanation, let correction, let sources, let library):
             if let idx = factCheckClaims.firstIndex(where: { $0.id == claimId }) {
                 factCheckClaims[idx].status = .verified
                 factCheckClaims[idx].verdict = verdict
                 factCheckClaims[idx].explanation = explanation
                 factCheckClaims[idx].suggestedCorrection = correction
                 factCheckClaims[idx].sources = sources
+                factCheckClaims[idx].library = library
             }
-        case .done:
+        case .done(_, let foundInLibrary, let unchecked):
+            factCheckFoundInLibrary = foundInLibrary
+            factCheckUnchecked = unchecked
             factCheckPhase = .done
         case .error(let message, let claimId):
             if let claimId, let idx = factCheckClaims.firstIndex(where: { $0.id == claimId }) {

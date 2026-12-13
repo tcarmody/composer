@@ -17,11 +17,12 @@ interface Props {
   draftId: string | null
   onDeleted: () => void
   focusRequest?: number
+  onOpenItem?: (itemId: string) => void
 }
 
 const AUTOSAVE_DELAY_MS = 1200
 
-export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
+export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Props) {
   const qc = useQueryClient()
   const readOnly = useReadOnly('draft')
 
@@ -372,6 +373,7 @@ export function DraftEditor({ draftId, onDeleted, focusRequest }: Props) {
           selection={factCheck.selection}
           onClose={() => setFactCheck(null)}
           onLocate={locateInDraft}
+          onOpenItem={onOpenItem}
         />
       )}
       {showHistory && (

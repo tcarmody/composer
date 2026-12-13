@@ -29,16 +29,41 @@ struct FactCheckSource: Identifiable, Hashable {
     let title: String
     let url: String
     let snippet: String?
+    /// Set for a passage from an item in the writer's library; nil for a web source.
+    let itemId: String?
 
-    var id: String { url }
+    var isLibrary: Bool { itemId != nil }
+    var id: String { itemId ?? url }
 
     init?(json: [String: Any]) {
-        guard let url = (json["url"] as? String).flatMap({ $0.isEmpty ? nil : $0 }) else {
-            return nil
-        }
+        let url = (json["url"] as? String) ?? ""
+        let itemId = (json["kind"] as? String) == "library"
+            ? (json["item_id"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            : nil
+        // A web source needs a link; a library source needs its item
+        guard itemId != nil || !url.isEmpty else { return nil }
         self.url = url
+        self.itemId = itemId
         self.title = (json["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? url
         self.snippet = (json["snippet"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+}
+
+/// What the writer's library says about a claim, shown with the web verdict.
+struct FactCheckLibraryFinding: Hashable {
+    let verdict: FactCheckVerdict
+    let explanation: String
+    let suggestedCorrection: String?
+    let sources: [FactCheckSource]
+
+    init?(json: [String: Any]?) {
+        guard let json,
+              let raw = json["verdict"] as? String,
+              let verdict = FactCheckVerdict(rawValue: raw) else { return nil }
+        self.verdict = verdict
+        self.explanation = (json["explanation"] as? String) ?? ""
+        self.suggestedCorrection = (json["suggested_correction"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        self.sources = ((json["sources"] as? [[String: Any]]) ?? []).compactMap(FactCheckSource.init(json:))
     }
 }
 
@@ -68,9 +93,12 @@ enum FactCheckStreamEvent {
         verdict: FactCheckVerdict,
         explanation: String,
         suggestedCorrection: String?,
-        sources: [FactCheckSource]
+        sources: [FactCheckSource],
+        library: FactCheckLibraryFinding?
     )
-    case done(modelUsed: String)
+    /// `foundInLibrary`: claims the library bore on. `unchecked`: claims past the cap,
+    /// most important first, that weren't checked.
+    case done(modelUsed: String, foundInLibrary: Int, unchecked: [String])
     case error(message: String, claimId: String?)
 
     static func parse(name: String, json: [String: Any]) -> FactCheckStreamEvent? {
@@ -95,10 +123,15 @@ enum FactCheckStreamEvent {
                 verdict: verdict,
                 explanation: explanation,
                 suggestedCorrection: correction,
-                sources: sources
+                sources: sources,
+                library: FactCheckLibraryFinding(json: json["library"] as? [String: Any])
             )
         case "done":
-            return .done(modelUsed: (json["model_used"] as? String) ?? "")
+            return .done(
+                modelUsed: (json["model_used"] as? String) ?? "",
+                foundInLibrary: (json["found_in_library"] as? Int) ?? 0,
+                unchecked: (json["unchecked"] as? [String]) ?? []
+            )
         case "error":
             return .error(
                 message: (json["message"] as? String) ?? "Unknown error",
@@ -128,5 +161,6 @@ struct FactCheckClaimState: Identifiable {
     var explanation: String = ""
     var suggestedCorrection: String?
     var sources: [FactCheckSource] = []
+    var library: FactCheckLibraryFinding?
     var applied: Bool = false
 }
