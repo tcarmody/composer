@@ -4,8 +4,10 @@ import {
   deleteDraft,
   getDraft,
   patchDraft,
+  PUBLICATIONS,
   type Draft,
   type DraftStatus,
+  type Publication,
 } from '../lib/api'
 import { useReadOnly } from '../lib/readOnly'
 import { cn } from '../lib/utils'
@@ -145,6 +147,24 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
       return true
     } catch {
       return false
+    }
+  }
+
+  // A new publication changes which style checks the draft gets. Unsaved edits are saved
+  // first, so the draft that comes back is the one on screen; a check made for the old
+  // publication is closed.
+  const [publicationSaving, setPublicationSaving] = useState(false)
+  const changePublication = async (publication: Publication) => {
+    setPublicationSaving(true)
+    try {
+      if (!(await flushUnsaved())) return
+      const updated = await patchDraft(draftId!, { publication })
+      setStyle(null)
+      qc.setQueryData(['draft', updated.id], updated)
+      qc.invalidateQueries({ queryKey: ['drafts'] })
+      qc.invalidateQueries({ queryKey: ['readiness', updated.id] })
+    } finally {
+      setPublicationSaving(false)
     }
   }
 
@@ -312,6 +332,11 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <StatusPicker value={status} onChange={setStatus} disabled={readOnly} />
+            <PublicationPicker
+              value={data.publication ?? null}
+              onChange={changePublication}
+              disabled={readOnly || publicationSaving}
+            />
             <div className="flex-1" />
             <button
               onClick={() => setShowReady((v) => !v)}
@@ -332,7 +357,7 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
               onClick={() => startStyleCheck(style?.plan ?? '')}
               disabled={styleSaving}
               className="text-xs border px-3 py-1 rounded-md hover:bg-muted disabled:opacity-50"
-              title="Check the draft against The Batch's style guide"
+              title="Check the draft against its publication's style guide"
             >
               {styleSaving ? 'Saving…' : 'Style'}
             </button>
@@ -506,6 +531,41 @@ function StatusPicker({
         </button>
       ))}
     </div>
+  )
+}
+
+function PublicationPicker({
+  value,
+  onChange,
+  disabled = false,
+}: {
+  value: Publication | null
+  onChange: (p: Publication) => void
+  disabled?: boolean
+}) {
+  return (
+    <select
+      value={value ?? ''}
+      onChange={(e) => onChange(e.target.value as Publication)}
+      disabled={disabled}
+      aria-label="Publication"
+      title="The publication this draft is for, which chooses its style checks"
+      className={cn(
+        'text-xs border rounded-md px-2 py-1 bg-background',
+        !value && 'text-muted-foreground'
+      )}
+    >
+      {!value && (
+        <option value="" disabled>
+          Publication…
+        </option>
+      )}
+      {PUBLICATIONS.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name}
+        </option>
+      ))}
+    </select>
   )
 }
 

@@ -94,9 +94,31 @@ struct CollectionDetailView: View {
             if let desc = collection.description, !desc.isEmpty {
                 Text(desc).paneFont(.subheadline).foregroundStyle(.secondary)
             }
-            Text("\(collection.memberCount) item\(collection.memberCount == 1 ? "" : "s")")
-                .paneFont(.caption)
-                .foregroundStyle(.secondary)
+            HStack(spacing: Spacing.medium) {
+                Text("\(collection.memberCount) item\(collection.memberCount == 1 ? "" : "s")")
+                    .paneFont(.caption)
+                    .foregroundStyle(.secondary)
+                Menu {
+                    ForEach(Publication.allCases, id: \.self) { p in
+                        Button {
+                            model.setPublication(p)
+                        } label: {
+                            if collection.defaultPublication == p {
+                                Label(p.label, systemImage: "checkmark")
+                            } else {
+                                Text(p.label)
+                            }
+                        }
+                    }
+                } label: {
+                    Text(collection.defaultPublication.map { "Drafts for \($0.label)" } ?? "Publication…")
+                        .paneFont(.caption)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("The publication drafts compiled from this collection start with")
+                .accessibilityLabel("Publication for compiled drafts")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Spacing.large)

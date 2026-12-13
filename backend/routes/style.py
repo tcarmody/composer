@@ -1,7 +1,7 @@
 """Style-check routes: The Batch style checker run on a draft. X-API-Key guarded.
 
     GET    /style/plans                          model choices, the default, the guide in use,
-                                                 and the checker's version
+                                                 the publications, and the checker's version
     GET    /style/rules/stats                    how often each rule's flags were shown,
                                                  approved, edited, and dismissed
     POST   /drafts/{id}/style                    start a check, or resume the draft's last one
@@ -77,8 +77,11 @@ async def style_plans() -> dict:
 
 
 @router.get("/style/rules/stats")
-async def style_rule_stats() -> dict:
-    return await asyncio.to_thread(style.rule_stats)
+async def style_rule_stats(publication: str = "the-batch") -> dict:
+    try:
+        return await asyncio.to_thread(style.rule_stats, publication)
+    except style.StyleError as e:
+        raise _refuse(e) from e
 
 
 @router.post("/drafts/{draft_id}/style")
@@ -87,9 +90,13 @@ async def start_style_check(
     payload: StyleStartRequest,
     drafts: DraftsRepository = Depends(get_drafts_repo),
 ) -> StreamingResponse:
-    body = _draft_body(drafts, draft_id)
+    draft = drafts.get(draft_id)
+    if not draft:
+        raise HTTPException(status_code=404, detail="Draft not found")
     try:
-        check = await asyncio.to_thread(style.start, draft_id, body, payload.plan,
+        # Read against the draft's own publication; a draft without one is refused (400)
+        check = await asyncio.to_thread(style.start, draft_id, draft.body or "",
+                                        draft.publication, payload.plan,
                                         payload.use_model, payload.fresh)
     except style.StyleError as e:
         raise _refuse(e) from e

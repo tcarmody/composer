@@ -47,6 +47,8 @@ class Draft:
     # The Google Doc this draft was last sent to (Send to Google Docs)
     google_doc_id: str | None = None
     google_doc_url: str | None = None
+    # The publication it's for (see schemas.Publication): None until the writer chooses
+    publication: str | None = None
 
 
 @dataclass
@@ -122,6 +124,7 @@ def _row_to_draft(row: sqlite3.Row) -> Draft:
         updated_at=row["updated_at"],
         google_doc_id=row["google_doc_id"] if "google_doc_id" in row.keys() else None,
         google_doc_url=row["google_doc_url"] if "google_doc_url" in row.keys() else None,
+        publication=row["publication"] if "publication" in row.keys() else None,
     )
 
 
@@ -162,12 +165,14 @@ class DraftsRepository:
         title: str | None = None,
         body: str = "",
         status: DraftStatus = "wip",
+        publication: str | None = None,
     ) -> Draft:
         draft_id = f"cmp-draft-{uuid.uuid4().hex[:12]}"
         with self.db.conn() as conn:
             conn.execute(
-                "INSERT INTO drafts (id, title, body, status) VALUES (?, ?, ?, ?)",
-                (draft_id, title, body, status),
+                "INSERT INTO drafts (id, title, body, status, publication) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (draft_id, title, body, status, publication),
             )
             self.db.enqueue_sync(conn, "draft", draft_id)
             row = conn.execute(
@@ -201,6 +206,7 @@ class DraftsRepository:
         body: str | None = None,
         status: DraftStatus | None = None,
         origin: RevisionOrigin = "edit",
+        publication: str | None = None,
     ) -> Draft | None:
         """Change the draft. A body that differs from the stored one first keeps the
         old version as a revision labeled `origin`."""
@@ -215,6 +221,9 @@ class DraftsRepository:
         if status is not None:
             sets.append("status = ?")
             params.append(status)
+        if publication is not None:
+            sets.append("publication = ?")
+            params.append(publication)
         if not sets:
             return self.get(draft_id)
 

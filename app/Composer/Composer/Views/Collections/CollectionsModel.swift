@@ -160,6 +160,20 @@ final class CollectionsModel: ObservableObject {
         }
     }
 
+    /// The publication drafts compiled from this collection start with.
+    func setPublication(_ publication: Publication) {
+        guard let id = selectedId else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                _ = try await self.api.setCollectionPublication(id: id, publication: publication)
+                self.loadDetail(id: id)
+            } catch {
+                self.detailState = .error(error.localizedDescription)
+            }
+        }
+    }
+
     func filteredCollections(_ collections: [Collection]) -> [Collection] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !q.isEmpty else { return collections }

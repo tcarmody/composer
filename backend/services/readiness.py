@@ -6,9 +6,11 @@ checked. The claims it lists are the ones the web didn't support, plus any the w
 library contradicts, in the order they appear in the draft. A check made before the
 draft's latest edit is reported as out of date rather than dropped.
 
-Style isn't part of it yet: a style check needs the draft's publication (its house style),
-and drafts don't have one, so readiness reports style as not checked rather than check
-against the wrong guide. The Mac app adds its proofreader's results on its side.
+Style comes from the draft's last style check, for its publication. A draft without a
+publication, set to Other, or for a publication the checker has no profile for yet is reported
+as not checked rather than checked against another publication's guide. Open style flags are
+listed in `gaps`; like the other gaps they don't block Ready. The Mac app adds its
+proofreader's results on its side.
 """
 
 from __future__ import annotations
@@ -18,7 +20,6 @@ from ..repositories.drafts import Draft, FactCheckRun, body_hash
 # Web verdicts that leave a claim open
 OPEN_VERDICTS = {"contradicted", "needs_context", "unverified"}
 
-STYLE_NOT_CHECKED = "Style not checked: this draft has no publication yet."
 
 
 def _issue(claim: dict, dismissed: set[str]) -> dict | None:
@@ -65,7 +66,9 @@ def _in_draft_order(issues: list[dict]) -> list[dict]:
     ]
 
 
-def readiness(draft: Draft, run: FactCheckRun | None) -> dict:
+def readiness(draft: Draft, run: FactCheckRun | None, style: dict | None = None) -> dict:
+    """`style` is services.style.summary(draft); without it, style is reported as not
+    checked."""
     gaps: list[str] = []
     issues: list[dict] = []
     if run is None:
@@ -91,7 +94,10 @@ def readiness(draft: Draft, run: FactCheckRun | None) -> dict:
         issues = _in_draft_order(
             [i for c in claims if (i := _issue(c, dismissed)) is not None]
         )
-    gaps.append(STYLE_NOT_CHECKED)
+    if style is None:
+        style = {"status": "never", "open": 0, "reason": "Style not checked."}
+    if style.get("reason"):
+        gaps.append(style["reason"])
     open_issues = [i for i in issues if not i["dismissed"]]
     return {
         # Ready means the fact-check is current and nothing it found is still open. What
@@ -99,7 +105,7 @@ def readiness(draft: Draft, run: FactCheckRun | None) -> dict:
         "ready": factcheck["status"] == "current" and not open_issues,
         "open": len(open_issues),
         "factcheck": factcheck,
-        "style": {"status": "not_checked", "reason": STYLE_NOT_CHECKED},
+        "style": style,
         "issues": issues,
         "gaps": gaps,
     }

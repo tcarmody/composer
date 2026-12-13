@@ -35,7 +35,7 @@ from ..schemas import (
 )
 from ..services.assist import AssistError, run_assist
 from ..services.assist_check import check_assist
-from ..services import exa_search, google_docs
+from ..services import exa_search, google_docs, style
 from ..services.factcheck import LibraryPassage, library_finder, stream_factcheck_sse
 from ..services.readiness import readiness
 from ..services.search import hybrid_search
@@ -67,7 +67,8 @@ async def create_draft(
     drafts: DraftsRepository = Depends(get_drafts_repo),
 ) -> DraftResponse:
     draft = drafts.create(
-        title=payload.title, body=payload.body, status=payload.status
+        title=payload.title, body=payload.body, status=payload.status,
+        publication=payload.publication,
     )
     asyncio.create_task(index_draft(draft))
     return DraftResponse.from_draft(draft)
@@ -96,6 +97,7 @@ async def patch_draft(
         body=payload.body,
         status=payload.status,
         origin=payload.origin,
+        publication=payload.publication,
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Draft not found")
@@ -294,7 +296,7 @@ async def get_readiness(
     draft = drafts.get(draft_id)
     if not draft:
         raise HTTPException(status_code=404, detail="Draft not found")
-    return readiness(draft, drafts.last_factcheck(draft_id))
+    return readiness(draft, drafts.last_factcheck(draft_id), style.summary(draft))
 
 
 @router.post("/{draft_id}/readiness")
@@ -326,7 +328,7 @@ async def run_readiness(
                 yield chunk
         current = drafts.get(draft_id)
         if current is not None:
-            payload = readiness(current, drafts.last_factcheck(draft_id))
+            payload = readiness(current, drafts.last_factcheck(draft_id), style.summary(current))
             yield f"event: readiness\ndata: {json.dumps(payload)}\n\n".encode()
 
     return StreamingResponse(stream(), media_type="text/event-stream", headers=_SSE_HEADERS)

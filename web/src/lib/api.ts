@@ -165,6 +165,16 @@ export const deleteNote = (id: string) => api.delete<void>(`/notes/${id}`)
 
 export type DraftStatus = 'wip' | 'final'
 
+/** The publication a draft is for, which chooses its style checks. Other has none. */
+export type Publication = 'the-batch' | 'data-points' | 'andrews-letter' | 'other'
+
+export const PUBLICATIONS: { id: Publication; name: string }[] = [
+  { id: 'the-batch', name: 'The Batch' },
+  { id: 'data-points', name: 'Data Points' },
+  { id: 'andrews-letter', name: "Andrew's letter" },
+  { id: 'other', name: 'Other' },
+]
+
 export interface Draft {
   id: string
   title: string | null
@@ -172,6 +182,7 @@ export interface Draft {
   status: DraftStatus
   created_at: string
   updated_at: string
+  publication?: Publication | null
 }
 
 export interface DraftList {
@@ -188,6 +199,7 @@ export const createDraft = (body: {
   title?: string | null
   body?: string
   status?: DraftStatus
+  publication?: Publication | null
 }) => api.post<Draft>('/drafts', body)
 
 export const patchDraft = (
@@ -196,6 +208,7 @@ export const patchDraft = (
     title?: string | null
     body?: string
     status?: DraftStatus
+    publication?: Publication
   }
 ) => api.patch<Draft>(`/drafts/${id}`, body)
 
@@ -319,7 +332,12 @@ export interface Readiness {
         found_in_library: number
         unchecked: string[]
       }
-  style: { status: 'not_checked'; reason: string }
+  style: {
+    status: 'no_publication' | 'not_applicable' | 'no_profile' | 'never' | 'stale' | 'current'
+    open: number
+    running?: boolean
+    reason: string
+  }
   issues: ReadinessIssue[]
   /** What wasn't checked, in plain words */
   gaps: string[]
@@ -582,6 +600,8 @@ export interface StylePlan {
 }
 
 export interface StylePlans {
+  /** Every publication, and whether the checker has a style guide for it yet */
+  publications: { id: Publication; name: string; checkable: boolean }[]
   plans: StylePlan[]
   default: string
   guide: { name: string; bundled: boolean; entries: number }
@@ -624,7 +644,8 @@ export interface RuleStats {
 }
 
 /** How often each rule's flags were shown, approved, edited, and dismissed. */
-export const getStyleRuleStats = () => api.get<RuleStats>('/style/rules/stats')
+export const getStyleRuleStats = (publication: Publication = 'the-batch') =>
+  api.get<RuleStats>(`/style/rules/stats?publication=${publication}`)
 
 export const getStyleCheck = (draftId: string) =>
   api.get<StyleCheck>(`/drafts/${draftId}/style`)
@@ -769,6 +790,8 @@ export interface Collection {
   description: string | null
   created_at: string
   member_count: number
+  /** The publication drafts compiled from it start with */
+  default_publication?: Publication | null
 }
 
 export interface OutlineItemPayload {
@@ -812,7 +835,11 @@ export const getCollection = (id: string) =>
 
 export const patchCollection = (
   id: string,
-  body: { name?: string | null; description?: string | null }
+  body: {
+    name?: string | null
+    description?: string | null
+    default_publication?: Publication
+  }
 ) => api.patch<Collection>(`/collections/${id}`, body)
 
 export const deleteCollection = (id: string) =>

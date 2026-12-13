@@ -217,15 +217,53 @@ def version() -> str:
         return "unknown"
 
 
+# -- publications --------------------------------------------------------------------------
+
+NO_PUBLICATION = "Choose a publication for this draft to check its style."
+OTHER_PUBLICATION = ("Style checks need a publication with a house style, and this draft is "
+                     "set to Other.")
+
+
+def publications() -> list[dict]:
+    """Each publication a draft can be for, and whether the checker can check it yet: it can
+    when it has a profile for it. Other never has style checks."""
+    from batchstyle import profiles
+
+    from ..schemas import PUBLICATION_NAMES
+
+    have = set(profiles.available())
+    return [{"id": pid, "name": name, "checkable": pid in have}
+            for pid, name in PUBLICATION_NAMES.items()]
+
+
+def profile_for(publication: str | None) -> str:
+    """The checker's profile for a draft's publication, or a StyleError saying why there is
+    none. Never The Batch by default: copy read against the wrong guide gets "fixed" wrongly."""
+    from batchstyle import profiles
+
+    from ..schemas import PUBLICATION_NAMES
+
+    if not publication:
+        raise StyleError(400, NO_PUBLICATION)
+    if publication == "other":
+        raise StyleError(400, OTHER_PUBLICATION)
+    if publication not in profiles.available():
+        name = PUBLICATION_NAMES.get(publication, publication)
+        raise StyleError(400, "The style checker can't check %s yet: its style guide hasn't "
+                              "been written down." % name)
+    return publication
+
+
 def plans() -> dict:
-    """The model choices, which can run here, and the default; which guide is in use; and the
-    checker's version."""
+    """The model choices, which can run here, and the default; which guide is in use; the
+    publications; and the checker's version."""
     _configure()
     from batchstyle import llm
     from batchstyle.guide import default_guide
 
     guide = default_guide()
     return {
+        "publications": publications(),
         "plans": [p.as_dict() for p in llm.plans()],
         "default": llm.plan().id,
         "guide": {"name": os.path.basename(guide.path), "bundled": guide.is_bundled,
@@ -236,14 +274,17 @@ def plans() -> dict:
 
 # -- running a check -----------------------------------------------------------------------
 
-def _resumable(check: StyleCheck, body: str, plan: str | None, use_model: bool) -> bool:
-    """Whether a new check of `body` would only repeat this one: same Markdown, not yet
-    applied, run the same way, and finished without a pass failing or being cut off."""
+def _resumable(check: StyleCheck, body: str, plan: str | None, use_model: bool,
+               profile: str) -> bool:
+    """Whether a new check of `body` would only repeat this one: same Markdown and
+    publication, not yet applied, run the same way, and finished without a pass failing or
+    being cut off."""
     a = check.analysis
     with a.lock:
         plan_id = getattr(a.plan, "id", a.plan)
         return (
             check.markdown == body
+            and getattr(a, "profile", "the-batch") == profile
             and not check.applied
             and a.reading.get("state") != "failed"
             and not a.pass_errors
@@ -252,11 +293,13 @@ def _resumable(check: StyleCheck, body: str, plan: str | None, use_model: bool) 
         )
 
 
-def start(draft_id: str, body: str, plan: str | None = None, use_model: bool = True,
-          fresh: bool = False) -> StyleCheck:
-    """Read the draft. Returns once the mechanical fixes are made; the reading passes go on in
-    the background. If the draft hasn't changed since its last check, that check is returned
-    instead, with the writer's decisions on it, unless `fresh`."""
+def start(draft_id: str, body: str, publication: str | None, plan: str | None = None,
+          use_model: bool = True, fresh: bool = False) -> StyleCheck:
+    """Read the draft against its publication's guide. Returns once the mechanical fixes are
+    made; the reading passes go on in the background. If the draft hasn't changed since its
+    last check for the same publication, that check is returned instead, with the writer's
+    decisions on it, unless `fresh`. A draft with no checkable publication is refused."""
+    profile = profile_for(publication)
     _configure()
     from batchstyle import jobs, llm, markdown
 
@@ -265,7 +308,7 @@ def start(draft_id: str, body: str, plan: str | None = None, use_model: bool = T
             last = _get(draft_id)
         except StyleError:
             last = None
-        if last is not None and _resumable(last, body, plan, use_model):
+        if last is not None and _resumable(last, body, plan, use_model, profile):
             return last
 
     text = markdown.from_markdown(body).text
@@ -283,7 +326,8 @@ def start(draft_id: str, body: str, plan: str | None = None, use_model: bool = T
             _save(check)
 
     try:
-        analysis = jobs.begin(text, use_model=use_model, plan=plan or None, on_done=read_done)
+        analysis = jobs.begin(text, use_model=use_model, plan=plan or None, on_done=read_done,
+                              profile=profile)
     except llm.LLMUnavailable as exc:
         raise StyleError(400, str(exc)) from exc
     check = StyleCheck(draft_id=draft_id, markdown=body, analysis=analysis)
@@ -411,10 +455,41 @@ def mark_applied(draft_id: str) -> None:
 
 # -- how each rule fares -------------------------------------------------------------------
 
-def rule_stats() -> dict:
+def rule_stats(publication: str = "the-batch") -> dict:
     """From the checker's dismissal record in Composer's style/ folder: per rule, flags shown,
-    approved, edited, and dismissed, over all time and the last 30 days."""
+    approved, edited, and dismissed in one publication's drafts, over all time and the last 30
+    days."""
     _configure()
     from batchstyle import memory
 
-    return {"rules": memory.stats(), "threshold": memory.THRESHOLD}
+    profile = profile_for(publication)
+    return {"rules": memory.stats(profile), "threshold": memory.THRESHOLD,
+            "publication": profile}
+
+
+def summary(draft) -> dict:
+    """Where the draft's style check stands, for the Ready tab: `status` is one of
+    no_publication, not_applicable (Other), no_profile (no guide yet), never, stale, or
+    current, with the open flags and a sentence for the writer."""
+    try:
+        profile = profile_for(draft.publication)
+    except StyleError as e:
+        status = ("no_publication" if not draft.publication
+                  else "not_applicable" if draft.publication == "other" else "no_profile")
+        return {"status": status, "open": 0, "reason": e.message}
+    try:
+        check = _get(draft.id)
+    except StyleError:
+        check = None
+    a = check.analysis if check else None
+    if a is None or getattr(a, "profile", "the-batch") != profile or check.applied:
+        return {"status": "never", "open": 0, "reason": "Style not checked."}
+    with a.lock:
+        open_flags = sum(1 for f in a.flags if a.decisions.is_open(f.id))
+        running = a.reading.get("state") == "running"
+    if check.markdown != draft.body:
+        return {"status": "stale", "open": open_flags,
+                "reason": "Style check is out of date: the draft has changed since."}
+    return {"status": "current", "open": open_flags, "running": running,
+            "reason": "" if not open_flags else
+            f"{open_flags} style flag{'' if open_flags == 1 else 's'} still open."}

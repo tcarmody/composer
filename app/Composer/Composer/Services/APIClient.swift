@@ -212,9 +212,11 @@ final class APIClient {
         title: String?? = nil,
         body: String? = nil,
         status: DraftStatus? = nil,
-        origin: DraftChangeOrigin = .edit
+        origin: DraftChangeOrigin = .edit,
+        publication: Publication? = nil
     ) async throws -> Draft {
         var payload: [String: Any] = [:]
+        if let publication { payload["publication"] = publication.rawValue }
         if case .some(let value) = title {
             payload["title"] = value ?? NSNull()
         }
@@ -317,6 +319,12 @@ final class APIClient {
         if let description { body["description"] = description }
         let data = try JSONSerialization.data(withJSONObject: body)
         return try await request("/collections", method: "POST", body: data)
+    }
+
+    /// The publication drafts compiled from the collection start with
+    func setCollectionPublication(id: String, publication: Publication) async throws -> Collection {
+        let data = try JSONSerialization.data(withJSONObject: ["default_publication": publication.rawValue])
+        return try await request("/collections/\(id)", method: "PATCH", body: data)
     }
 
     func getCollection(id: String) async throws -> Outline {

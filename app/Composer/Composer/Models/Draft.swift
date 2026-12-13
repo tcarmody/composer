@@ -12,6 +12,24 @@ enum DraftStatus: String, Codable, Hashable, CaseIterable {
     }
 }
 
+/// The publication a draft is for, which chooses its style checks (backend/schemas.py).
+/// Other has no house style, so no style checks.
+enum Publication: String, Codable, Hashable, CaseIterable {
+    case theBatch = "the-batch"
+    case dataPoints = "data-points"
+    case andrewsLetter = "andrews-letter"
+    case other
+
+    var label: String {
+        switch self {
+        case .theBatch: return "The Batch"
+        case .dataPoints: return "Data Points"
+        case .andrewsLetter: return "Andrew's letter"
+        case .other: return "Other"
+        }
+    }
+}
+
 struct Draft: Decodable, Identifiable, Hashable {
     let id: String
     let title: String?
@@ -22,9 +40,14 @@ struct Draft: Decodable, Identifiable, Hashable {
     /// The Google Doc this draft was last sent to (Send to Google Docs)
     var googleDocId: String? = nil
     var googleDocUrl: String? = nil
+    /// None until the writer chooses one; a draft compiled from a collection starts with its.
+    /// Kept as sent, so a publication a newer backend adds doesn't sink the whole draft.
+    var publicationId: String? = nil
+    var publication: Publication? { publicationId.flatMap(Publication.init(rawValue:)) }
 
     enum CodingKeys: String, CodingKey {
         case id, title, body, status
+        case publicationId = "publication"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
         case googleDocId = "google_doc_id"

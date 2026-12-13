@@ -52,7 +52,8 @@ async def create_collection(
     payload: CollectionCreateRequest,
     collections: CollectionsRepository = Depends(get_collections_repo),
 ) -> CollectionResponse:
-    c = collections.create(name=payload.name, description=payload.description)
+    c = collections.create(name=payload.name, description=payload.description,
+                           default_publication=payload.default_publication)
     return CollectionResponse.from_collection(c)
 
 
@@ -84,7 +85,8 @@ async def patch_collection(
     collections: CollectionsRepository = Depends(get_collections_repo),
 ) -> CollectionResponse:
     updated = collections.update(
-        collection_id, name=payload.name, description=payload.description
+        collection_id, name=payload.name, description=payload.description,
+        default_publication=payload.default_publication,
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Collection not found")
@@ -206,6 +208,8 @@ async def compile_to_draft(
         include_full_content=payload.include_full_content,
     )
     title = payload.title or c.name
-    draft = drafts.create(title=title, body=body, status="wip")
+    # The draft starts with the collection's publication; the writer can change it
+    draft = drafts.create(title=title, body=body, status="wip",
+                          publication=c.default_publication)
     asyncio.create_task(index_draft(draft))
     return DraftResponse.from_draft(draft)
