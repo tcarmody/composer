@@ -21,6 +21,7 @@ import base64
 import hashlib
 import json
 import logging
+import re
 import secrets
 import time
 from dataclasses import dataclass
@@ -208,13 +209,63 @@ async def _access_token(client: httpx.AsyncClient) -> str:
 
 _md = MarkdownIt("commonmark", {"html": False}).enable(["table", "strikethrough"])
 
+# A bullet pasted from a web page or another doc: tabs around a bullet character, often
+# wrapped in an empty bold pair ("**\t•\t****Label:**"). Read as a Markdown list item.
+_PASTED_BULLET = re.compile(r"^[ \t]*(?:\*\*)?[ \t]*[•◦▪‣●][ \t]*(?:\*\*)?[ \t]*")
+_LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
+_FENCE = re.compile(r"^\s*(```|~~~)")
+
+
+def _line_kind(line: str, previous: str | None) -> str:
+    if _LIST_ITEM.match(line) or (previous == "list" and line[:1] in (" ", "\t")):
+        return "list"
+    if line.lstrip().startswith(">"):
+        return "quote"
+    if line.lstrip().startswith("|"):
+        return "table"
+    return "text"
+
+
+def _as_editor_reads_it(body: str) -> str:
+    """Composer's editor writes a paragraph per line with no blank line between, and its
+    export treats every line as a block. Standard Markdown would join those lines into one
+    paragraph, so put a blank line between them, keeping a list's, a quote's, or a table's
+    lines (and code blocks) together. Pasted bullets become list items."""
+    out: list[str] = []
+    in_fence = False
+    previous: str | None = None    # the kind of the last non-blank line, None after a blank
+    for raw in (body or "").split("\n"):
+        if _FENCE.match(raw):
+            if not in_fence and previous is not None:
+                out.append("")
+            in_fence = not in_fence
+            out.append(raw)
+            previous = None if not in_fence else "code"
+            if not in_fence:
+                out.append("")
+            continue
+        if in_fence:
+            out.append(raw)
+            continue
+        if not raw.strip():
+            out.append(raw)
+            previous = None
+            continue
+        line = _PASTED_BULLET.sub("- ", raw, count=1)
+        kind = _line_kind(line, previous)
+        if previous is not None and not (kind == previous and kind != "text"):
+            out.append("")
+        out.append(line)
+        previous = kind
+    return "\n".join(out)
+
 
 def markdown_to_html(body: str) -> str:
-    """The draft as an HTML page for Drive to convert. Raw HTML in the draft is shown as
-    text, not passed through."""
+    """The draft as an HTML page for Drive to convert, read the way Composer's editor reads
+    it. Raw HTML in the draft is shown as text, not passed through."""
     return (
         '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'
-        + _md.render(body or "")
+        + _md.render(_as_editor_reads_it(body))
         + "</body></html>"
     )
 
