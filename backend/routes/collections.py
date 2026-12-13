@@ -5,6 +5,7 @@ import asyncio
 from fastapi import APIRouter, Depends, HTTPException
 
 from ..auth import verify_api_key
+from ..read_only import writable
 from ..config import (
     get_collections_repo,
     get_drafts_repo,
@@ -46,7 +47,7 @@ async def list_collections(
     return [CollectionResponse.from_collection(c) for c in collections.list()]
 
 
-@router.post("", response_model=CollectionResponse, status_code=201)
+@router.post("", response_model=CollectionResponse, status_code=201, dependencies=[writable("collection")])
 async def create_collection(
     payload: CollectionCreateRequest,
     collections: CollectionsRepository = Depends(get_collections_repo),
@@ -76,7 +77,7 @@ async def get_collection_outline(
     return _build_outline(collections, collection_id)
 
 
-@router.patch("/{collection_id}", response_model=CollectionResponse)
+@router.patch("/{collection_id}", response_model=CollectionResponse, dependencies=[writable("collection")])
 async def patch_collection(
     collection_id: str,
     payload: CollectionPatchRequest,
@@ -90,7 +91,7 @@ async def patch_collection(
     return CollectionResponse.from_collection(updated)
 
 
-@router.delete("/{collection_id}", status_code=204)
+@router.delete("/{collection_id}", status_code=204, dependencies=[writable("collection")])
 async def delete_collection(
     collection_id: str,
     collections: CollectionsRepository = Depends(get_collections_repo),
@@ -102,7 +103,7 @@ async def delete_collection(
 # ─── member ops ─────────────────────────────────────────
 
 
-@router.post("/{collection_id}/members", response_model=OutlineResponse)
+@router.post("/{collection_id}/members", response_model=OutlineResponse, dependencies=[writable("collection")])
 async def add_member(
     collection_id: str,
     payload: AddMemberRequest,
@@ -136,7 +137,7 @@ async def add_member(
     return _build_outline(collections, collection_id)
 
 
-@router.post("/{collection_id}/notes", response_model=OutlineResponse)
+@router.post("/{collection_id}/notes", response_model=OutlineResponse, dependencies=[writable("collection", "note")])
 async def create_inline_note(
     collection_id: str,
     payload: CreateInlineNoteRequest,
@@ -154,7 +155,7 @@ async def create_inline_note(
     return _build_outline(collections, collection_id)
 
 
-@router.delete("/{collection_id}/members/{member_type}/{member_id}", status_code=204)
+@router.delete("/{collection_id}/members/{member_type}/{member_id}", status_code=204, dependencies=[writable("collection")])
 async def remove_member(
     collection_id: str,
     member_type: str,
@@ -172,7 +173,7 @@ async def remove_member(
         raise HTTPException(status_code=404, detail="Member not found")
 
 
-@router.post("/{collection_id}/reorder", response_model=OutlineResponse)
+@router.post("/{collection_id}/reorder", response_model=OutlineResponse, dependencies=[writable("collection")])
 async def reorder_members(
     collection_id: str,
     payload: ReorderRequest,
@@ -184,7 +185,7 @@ async def reorder_members(
     return _build_outline(collections, collection_id)
 
 
-@router.post("/{collection_id}/compile", response_model=DraftResponse, status_code=201)
+@router.post("/{collection_id}/compile", response_model=DraftResponse, status_code=201, dependencies=[writable("draft")])
 async def compile_to_draft(
     collection_id: str,
     payload: CompileCollectionRequest,

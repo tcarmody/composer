@@ -5,6 +5,7 @@ import {
   listCollections,
   type Collection,
 } from '../lib/api'
+import { ReadOnlyBanner, useReadOnly } from '../lib/readOnly'
 import { cn } from '../lib/utils'
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 
 export function CollectionsList({ selectedId, onSelect }: Props) {
   const qc = useQueryClient()
+  const readOnly = useReadOnly('collection')
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
 
@@ -40,40 +42,44 @@ export function CollectionsList({ selectedId, onSelect }: Props) {
 
   return (
     <>
-      <div className="p-3 border-b">
-        {creating ? (
-          <div className="flex gap-1">
-            <input
-              autoFocus
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') submit()
-                if (e.key === 'Escape') {
-                  setCreating(false)
-                  setNewName('')
-                }
-              }}
-              placeholder="Collection name"
-              className="flex-1 text-sm px-2 py-1 rounded-md border bg-background focus:outline-none focus:ring-1 focus:ring-foreground/20"
-            />
+      {readOnly ? (
+        <ReadOnlyBanner entity="collection" />
+      ) : (
+        <div className="p-3 border-b">
+          {creating ? (
+            <div className="flex gap-1">
+              <input
+                autoFocus
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') submit()
+                  if (e.key === 'Escape') {
+                    setCreating(false)
+                    setNewName('')
+                  }
+                }}
+                placeholder="Collection name"
+                className="flex-1 text-sm px-2 py-1 rounded-md border bg-background focus:outline-none focus:ring-1 focus:ring-foreground/20"
+              />
+              <button
+                onClick={submit}
+                disabled={!newName.trim() || createMutation.isPending}
+                className="text-xs px-2 py-1 rounded-md border hover:bg-muted disabled:opacity-50"
+              >
+                Add
+              </button>
+            </div>
+          ) : (
             <button
-              onClick={submit}
-              disabled={!newName.trim() || createMutation.isPending}
-              className="text-xs px-2 py-1 rounded-md border hover:bg-muted disabled:opacity-50"
+              onClick={() => setCreating(true)}
+              className="w-full text-sm px-3 py-1.5 rounded-md border hover:bg-muted"
             >
-              Add
+              + New collection
             </button>
-          </div>
-        ) : (
-          <button
-            onClick={() => setCreating(true)}
-            className="w-full text-sm px-3 py-1.5 rounded-md border hover:bg-muted"
-          >
-            + New collection
-          </button>
-        )}
-      </div>
+          )}
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto">
         {isLoading && (
           <div className="p-4 text-sm text-muted-foreground">Loading…</div>

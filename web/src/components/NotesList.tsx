@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createNote, listNotes, type Note } from '../lib/api'
+import { ReadOnlyBanner, useReadOnly } from '../lib/readOnly'
 import { cn } from '../lib/utils'
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
 
 export function NotesList({ selectedId, onSelect }: Props) {
   const qc = useQueryClient()
+  const readOnly = useReadOnly('note')
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['notes'],
@@ -25,15 +27,19 @@ export function NotesList({ selectedId, onSelect }: Props) {
 
   return (
     <>
-      <div className="p-3 border-b">
-        <button
-          onClick={() => createMutation.mutate()}
-          disabled={createMutation.isPending}
-          className="w-full text-sm px-3 py-1.5 rounded-md border hover:bg-muted disabled:opacity-50"
-        >
-          + New note
-        </button>
-      </div>
+      {readOnly ? (
+        <ReadOnlyBanner entity="note" />
+      ) : (
+        <div className="p-3 border-b">
+          <button
+            onClick={() => createMutation.mutate()}
+            disabled={createMutation.isPending}
+            className="w-full text-sm px-3 py-1.5 rounded-md border hover:bg-muted disabled:opacity-50"
+          >
+            + New note
+          </button>
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto">
         {isLoading && (
           <div className="p-4 text-sm text-muted-foreground">Loading…</div>

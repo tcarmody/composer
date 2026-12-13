@@ -24,6 +24,7 @@ import {
   type MemberType,
   type OutlineNode,
 } from '../lib/api'
+import { useReadOnly } from '../lib/readOnly'
 
 interface Props {
   collectionId: string | null
@@ -34,6 +35,7 @@ const nodeKey = (n: OutlineNode) => `${n.member_type}:${n.member_id}`
 
 export function CollectionDetail({ collectionId, onDeleted }: Props) {
   const qc = useQueryClient()
+  const readOnly = useReadOnly('collection')
   const [localOrder, setLocalOrder] = useState<OutlineNode[] | null>(null)
 
   const { data, isLoading, isError, error } = useQuery({
@@ -88,7 +90,7 @@ export function CollectionDetail({ collectionId, onDeleted }: Props) {
   if (!collectionId) {
     return (
       <div className="p-8 text-sm text-muted-foreground">
-        Select a collection, or create a new one.
+        {readOnly ? 'Select a collection.' : 'Select a collection, or create a new one.'}
       </div>
     )
   }
@@ -134,15 +136,17 @@ export function CollectionDetail({ collectionId, onDeleted }: Props) {
               </p>
             )}
           </div>
-          <button
-            onClick={() => {
-              if (confirm(`Delete "${data.collection.name}"?`))
-                deleteMutation.mutate()
-            }}
-            className="text-xs border px-3 py-1 rounded-md hover:bg-muted text-red-600"
-          >
-            Delete
-          </button>
+          {!readOnly && (
+            <button
+              onClick={() => {
+                if (confirm(`Delete "${data.collection.name}"?`))
+                  deleteMutation.mutate()
+              }}
+              className="text-xs border px-3 py-1 rounded-md hover:bg-muted text-red-600"
+            >
+              Delete
+            </button>
+          )}
         </div>
         <div className="text-xs text-muted-foreground">
           {data.collection.member_count} item
@@ -167,6 +171,7 @@ export function CollectionDetail({ collectionId, onDeleted }: Props) {
                 <SortableRow
                   key={nodeKey(m)}
                   node={m}
+                  readOnly={readOnly}
                   onRemove={() =>
                     removeMutation.mutate({
                       type: m.member_type,
@@ -180,10 +185,12 @@ export function CollectionDetail({ collectionId, onDeleted }: Props) {
         </DndContext>
       )}
 
-      <InlineNoteForm
-        onSubmit={(body) => addNoteMutation.mutate(body)}
-        pending={addNoteMutation.isPending}
-      />
+      {!readOnly && (
+        <InlineNoteForm
+          onSubmit={(body) => addNoteMutation.mutate(body)}
+          pending={addNoteMutation.isPending}
+        />
+      )}
     </div>
   )
 }
@@ -191,9 +198,11 @@ export function CollectionDetail({ collectionId, onDeleted }: Props) {
 function SortableRow({
   node,
   onRemove,
+  readOnly,
 }: {
   node: OutlineNode
   onRemove: () => void
+  readOnly: boolean
 }) {
   const {
     attributes,
@@ -202,7 +211,7 @@ function SortableRow({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: nodeKey(node) })
+  } = useSortable({ id: nodeKey(node), disabled: readOnly })
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -216,14 +225,16 @@ function SortableRow({
       style={style}
       className="border rounded-md bg-background flex items-stretch"
     >
-      <button
-        {...attributes}
-        {...listeners}
-        aria-label="Drag handle"
-        className="px-2 flex items-center text-muted-foreground hover:bg-muted cursor-grab active:cursor-grabbing rounded-l-md"
-      >
-        ⋮⋮
-      </button>
+      {!readOnly && (
+        <button
+          {...attributes}
+          {...listeners}
+          aria-label="Drag handle"
+          className="px-2 flex items-center text-muted-foreground hover:bg-muted cursor-grab active:cursor-grabbing rounded-l-md"
+        >
+          ⋮⋮
+        </button>
+      )}
       <div className="flex-1 p-3 min-w-0">
         {node.member_type === 'item' && node.item && (
           <>
@@ -254,13 +265,15 @@ function SortableRow({
           </>
         )}
       </div>
-      <button
-        onClick={onRemove}
-        className="px-3 text-xs text-muted-foreground hover:text-red-600 hover:bg-muted rounded-r-md"
-        aria-label="Remove from collection"
-      >
-        ✕
-      </button>
+      {!readOnly && (
+        <button
+          onClick={onRemove}
+          className="px-3 text-xs text-muted-foreground hover:text-red-600 hover:bg-muted rounded-r-md"
+          aria-label="Remove from collection"
+        >
+          ✕
+        </button>
+      )}
     </li>
   )
 }

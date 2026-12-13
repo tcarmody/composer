@@ -5,6 +5,7 @@ import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from ..auth import verify_api_key
+from ..read_only import writable
 from ..config import get_notes_repo
 from ..repositories import NotesRepository
 from ..schemas import (
@@ -35,7 +36,7 @@ async def list_notes(
     )
 
 
-@router.post("", response_model=NoteResponse, status_code=201)
+@router.post("", response_model=NoteResponse, status_code=201, dependencies=[writable("note")])
 async def create_note(
     payload: NoteCreateRequest,
     notes: NotesRepository = Depends(get_notes_repo),
@@ -56,7 +57,7 @@ async def get_note(
     return NoteResponse.from_note(note)
 
 
-@router.patch("/{note_id}", response_model=NoteResponse)
+@router.patch("/{note_id}", response_model=NoteResponse, dependencies=[writable("note")])
 async def patch_note(
     note_id: str,
     payload: NotePatchRequest,
@@ -69,7 +70,7 @@ async def patch_note(
     return NoteResponse.from_note(updated)
 
 
-@router.delete("/{note_id}", status_code=204)
+@router.delete("/{note_id}", status_code=204, dependencies=[writable("note")])
 async def delete_note(
     note_id: str,
     notes: NotesRepository = Depends(get_notes_repo),

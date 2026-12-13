@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteNote, getNote, patchNote } from '../lib/api'
+import { useReadOnly } from '../lib/readOnly'
 
 interface Props {
   noteId: string | null
@@ -12,6 +13,7 @@ const AUTOSAVE_DELAY_MS = 1200
 
 export function NoteEditor({ noteId, onDeleted, focusRequest }: Props) {
   const qc = useQueryClient()
+  const readOnly = useReadOnly('note')
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['note', noteId],
@@ -108,7 +110,7 @@ export function NoteEditor({ noteId, onDeleted, focusRequest }: Props) {
   if (!noteId) {
     return (
       <div className="p-8 text-sm text-muted-foreground">
-        Select a note, or create a new one.
+        {readOnly ? 'Select a note.' : 'Select a note, or create a new one.'}
       </div>
     )
   }
@@ -134,6 +136,7 @@ export function NoteEditor({ noteId, onDeleted, focusRequest }: Props) {
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
+          readOnly={readOnly}
           placeholder="Untitled note"
           className="flex-1 text-2xl font-semibold leading-tight bg-transparent focus:outline-none placeholder:text-muted-foreground/50"
         />
@@ -144,21 +147,24 @@ export function NoteEditor({ noteId, onDeleted, focusRequest }: Props) {
             savedAt={savedAt}
             hasError={patchMutation.isError}
           />
-          <button
-            onClick={() => {
-              if (confirm('Delete this note?')) deleteMutation.mutate()
-            }}
-            disabled={deleteMutation.isPending}
-            className="text-xs border px-3 py-1 rounded-md hover:bg-muted text-red-600 disabled:opacity-50"
-          >
-            Delete
-          </button>
+          {!readOnly && (
+            <button
+              onClick={() => {
+                if (confirm('Delete this note?')) deleteMutation.mutate()
+              }}
+              disabled={deleteMutation.isPending}
+              className="text-xs border px-3 py-1 rounded-md hover:bg-muted text-red-600 disabled:opacity-50"
+            >
+              Delete
+            </button>
+          )}
         </div>
       </header>
       <textarea
         ref={textareaRef}
         value={body}
         onChange={(e) => setBody(e.target.value)}
+        readOnly={readOnly}
         placeholder="Start writing in markdown…"
         className="flex-1 w-full p-6 text-sm font-mono leading-relaxed bg-transparent resize-none focus:outline-none"
       />

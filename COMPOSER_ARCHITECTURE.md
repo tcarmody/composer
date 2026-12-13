@@ -107,8 +107,11 @@ enabled by setting `SYNC_TARGET_URL` on the local instance only — drains the
 outbox, builds whole-entity snapshots (items/notes/drafts/collections,
 including their chunks *with embeddings*, so the replica never re-embeds),
 and POSTs them to the replica's `/v1/sync/apply`, which upserts preserving
-IDs. Conflict policy is last-writer-wins with local winning; web-originated
-writes on the replica survive until the same entity is next touched locally.
+IDs. Conflict policy is last-writer-wins with local winning. So that nothing
+written on the replica is silently overwritten, the replica runs with
+`READ_ONLY_ENTITIES=note,draft,collection`: those write routes answer 409 and
+the web app shows them read-only (it reads the list from `/v1/health`).
+Reading, search, Ask, fact-check, AI Assist, and style checks still work there.
 While offline, entries queue; they flush automatically on reconnect
 (exponential backoff, max 5 min between retries).
 

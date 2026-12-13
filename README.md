@@ -162,3 +162,14 @@ Two keys, both optional in dev (unset = open):
 - `COMPOSER_INGEST_KEY` — DataPoints → Composer (`/v1/ingest/*`)
 
 Copy `.env.example` to `.env` to set them.
+
+## The cloud copy is read-only
+
+The Railway instance gets notes, drafts, and collections from the Mac through sync, which
+replaces its copies wholesale, so anything edited there would be lost at the next sync. Set
+`READ_ONLY_ENTITIES=note,draft,collection` on Railway (never locally): the routes that change
+them answer 409 with a sentence saying to edit on the Mac, `/v1/health` lists them under
+`read_only`, and the web app hides their create, delete, restore, and apply controls and shows
+their text read-only. Reading, search, Ask, fact-check, AI Assist, and style checks still work,
+as do promoting items and sync itself. `backend/tests/test_read_only.py` fails if a new write
+route is added without a guard.

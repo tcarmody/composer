@@ -7,6 +7,7 @@ import {
   type Draft,
   type DraftChangeOrigin,
 } from '../lib/api'
+import { useReadOnly } from '../lib/readOnly'
 
 // A revision is the draft as it was just before a change, so each row says what replaced it.
 const REPLACED_BY: Record<DraftChangeOrigin, string> = {
@@ -51,6 +52,7 @@ export function HistoryPanel({
   beforeRestore,
   onRestored,
 }: HistoryPanelProps) {
+  const readOnly = useReadOnly('draft')
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [restoring, setRestoring] = useState(false)
   const [restoreError, setRestoreError] = useState<string | null>(null)
@@ -161,13 +163,17 @@ export function HistoryPanel({
 
       <footer className="px-4 py-3 border-t flex items-center justify-between gap-2">
         <div className="text-xs text-red-600 min-w-0">{restoreError}</div>
-        <button
-          onClick={restore}
-          disabled={!selected.data || restoring}
-          className="text-xs border px-3 py-1 rounded-md hover:bg-muted disabled:opacity-50 shrink-0"
-        >
-          {restoring ? 'Restoring…' : 'Restore this version'}
-        </button>
+        {readOnly ? (
+          <span className="text-xs text-muted-foreground">Restore it in Composer on your Mac.</span>
+        ) : (
+          <button
+            onClick={restore}
+            disabled={!selected.data || restoring}
+            className="text-xs border px-3 py-1 rounded-md hover:bg-muted disabled:opacity-50 shrink-0"
+          >
+            {restoring ? 'Restoring…' : 'Restore this version'}
+          </button>
+        )}
       </footer>
     </aside>
   )

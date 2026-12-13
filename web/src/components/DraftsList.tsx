@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createDraft, listDrafts, type Draft } from '../lib/api'
+import { ReadOnlyBanner, useReadOnly } from '../lib/readOnly'
 import { cn } from '../lib/utils'
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
 
 export function DraftsList({ selectedId, onSelect }: Props) {
   const qc = useQueryClient()
+  const readOnly = useReadOnly('draft')
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['drafts'],
@@ -25,15 +27,19 @@ export function DraftsList({ selectedId, onSelect }: Props) {
 
   return (
     <>
-      <div className="p-3 border-b">
-        <button
-          onClick={() => createMutation.mutate()}
-          disabled={createMutation.isPending}
-          className="w-full text-sm px-3 py-1.5 rounded-md border hover:bg-muted disabled:opacity-50"
-        >
-          + New draft
-        </button>
-      </div>
+      {readOnly ? (
+        <ReadOnlyBanner entity="draft" />
+      ) : (
+        <div className="p-3 border-b">
+          <button
+            onClick={() => createMutation.mutate()}
+            disabled={createMutation.isPending}
+            className="w-full text-sm px-3 py-1.5 rounded-md border hover:bg-muted disabled:opacity-50"
+          >
+            + New draft
+          </button>
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto">
         {isLoading && (
           <div className="p-4 text-sm text-muted-foreground">Loading…</div>
