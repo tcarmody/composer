@@ -665,57 +665,82 @@ def _source_json(s: FactCheckSource) -> dict:
     return {"title": s.title, "url": s.url, "snippet": s.snippet, "kind": s.kind, "item_id": s.item_id}
 
 
+def _event_json(event) -> tuple[str, dict]:
+    """An event as its SSE name and payload."""
+    if isinstance(event, ExtractedEvent):
+        return "extracted", {
+            "claims": [
+                {"id": c.id, "claim": c.claim, "kind": c.kind, "offset": c.offset, "length": c.length}
+                for c in event.claims
+            ]
+        }
+    if isinstance(event, VerdictEvent):
+        return "verdict", {
+            "claim_id": event.claim_id,
+            "verdict": event.verdict,
+            "explanation": event.explanation,
+            "suggested_correction": event.suggested_correction,
+            "sources": [_source_json(s) for s in event.sources],
+            "library": None if event.library is None else {
+                "verdict": event.library.verdict,
+                "explanation": event.library.explanation,
+                "suggested_correction": event.library.suggested_correction,
+                "sources": [_source_json(s) for s in event.library.sources],
+            },
+        }
+    if isinstance(event, DoneEvent):
+        return "done", {
+            "model_used": event.model_used,
+            "found_in_library": event.found_in_library,
+            "unchecked": event.unchecked,
+        }
+    payload: dict = {"message": event.message}
+    if event.claim_id:
+        payload["claim_id"] = event.claim_id
+    return "error", payload
+
+
+class RunRecorder:
+    """Builds a finished run's result from its events: each claim with its verdict (or
+    its error), the claims left unchecked, and how many the library covered. `result` is
+    None until the run is done, and stays None for a run that failed outright."""
+
+    def __init__(self) -> None:
+        self._claims: dict[str, dict] = {}
+        self.result: dict | None = None
+
+    def add(self, name: str, data: dict) -> None:
+        if name == "extracted":
+            self._claims = {c["id"]: {**c, "status": "pending"} for c in data["claims"]}
+        elif name == "verdict" and data["claim_id"] in self._claims:
+            fields = {k: v for k, v in data.items() if k != "claim_id"}
+            self._claims[data["claim_id"]].update(fields, status="verified")
+        elif name == "error" and data.get("claim_id") in self._claims:
+            self._claims[data["claim_id"]].update(status="failed", error=data["message"])
+        elif name == "done":
+            self.result = {
+                "claims": list(self._claims.values()),
+                "unchecked": data["unchecked"],
+                "found_in_library": data["found_in_library"],
+                "model_used": data["model_used"],
+            }
+
+
 async def stream_factcheck_sse(
     *,
     draft_body: str,
     selection: str | None,
     find_evidence: EvidenceFinder | None = None,
+    on_done: Callable[[dict], None] | None = None,
 ) -> AsyncIterator[bytes]:
-    """SSE byte stream — adapts factcheck_events for StreamingResponse."""
+    """SSE byte stream — adapts factcheck_events for StreamingResponse. `on_done` gets the
+    finished run's result (see RunRecorder) before the done event goes out."""
+    recorder = RunRecorder()
     async for event in factcheck_events(
         draft_body=draft_body, selection=selection, find_evidence=find_evidence
     ):
-        if isinstance(event, ExtractedEvent):
-            yield _sse(
-                "extracted",
-                {
-                    "claims": [
-                        {
-                            "id": c.id,
-                            "claim": c.claim,
-                            "kind": c.kind,
-                            "offset": c.offset,
-                            "length": c.length,
-                        }
-                        for c in event.claims
-                    ]
-                },
-            )
-        elif isinstance(event, VerdictEvent):
-            yield _sse(
-                "verdict",
-                {
-                    "claim_id": event.claim_id,
-                    "verdict": event.verdict,
-                    "explanation": event.explanation,
-                    "suggested_correction": event.suggested_correction,
-                    "sources": [_source_json(s) for s in event.sources],
-                    "library": None if event.library is None else {
-                        "verdict": event.library.verdict,
-                        "explanation": event.library.explanation,
-                        "suggested_correction": event.library.suggested_correction,
-                        "sources": [_source_json(s) for s in event.library.sources],
-                    },
-                },
-            )
-        elif isinstance(event, DoneEvent):
-            yield _sse("done", {
-                "model_used": event.model_used,
-                "found_in_library": event.found_in_library,
-                "unchecked": event.unchecked,
-            })
-        elif isinstance(event, ErrorEvent):
-            payload: dict = {"message": event.message}
-            if event.claim_id:
-                payload["claim_id"] = event.claim_id
-            yield _sse("error", payload)
+        name, data = _event_json(event)
+        recorder.add(name, data)
+        if name == "done" and on_done is not None and recorder.result is not None:
+            on_done(recorder.result)
+        yield _sse(name, data)

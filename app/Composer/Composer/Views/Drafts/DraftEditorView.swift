@@ -93,6 +93,15 @@ struct DraftEditorView: View {
                 .accessibilityLabel("AI Assist actions")
             }
             ToolbarItem(placement: .primaryAction) {
+                Button {
+                    if model.isReadyPanelOpen { model.closeReadiness() } else { model.openReadiness() }
+                } label: {
+                    Label("Ready?", systemImage: "checkmark.seal")
+                }
+                .help("Everything still open before publishing, in one list")
+                .accessibilityLabel("Ready to publish")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Fact-check Selection") { runFactCheck(useSelection: true) }
                         .disabled(!hasSelection)
@@ -222,6 +231,18 @@ struct DraftEditorView: View {
                 )
                 .fontPane(.sidePanel)
             }
+            if model.isReadyPanelOpen {
+                Divider()
+                ReadyPanel(
+                    model: model,
+                    position: readinessRange,
+                    onLocate: locateReadinessIssue,
+                    onApply: applyReadinessCorrection,
+                    onShowProof: showProofIssue,
+                    onFixProof: fixProofIssue
+                )
+                .fontPane(.sidePanel)
+            }
             if !model.isStyleIdle {
                 Divider()
                 StylePanel(model: model, onLocate: locateStylePassage,
@@ -285,6 +306,37 @@ struct DraftEditorView: View {
         tv.window?.makeFirstResponder(tv)
         tv.setSelectedRange(found)
         tv.scrollRangeToVisible(found)
+    }
+
+    /// Where a Ready-panel claim is in the editor now. Its stored offset is in the Markdown the
+    /// fact-check read, so it's only a hint for which occurrence to pick.
+    private func readinessRange(_ issue: ReadinessIssue) -> NSRange? {
+        guard let tv = commands.store.textView else { return nil }
+        return CorrectionSplice.locate(issue.text, in: tv.string, near: issue.offset)
+    }
+
+    private func locateReadinessIssue(_ issue: ReadinessIssue) {
+        guard let tv = commands.store.textView, let found = readinessRange(issue) else {
+            NSSound.beep()
+            return
+        }
+        tv.window?.makeFirstResponder(tv)
+        tv.setSelectedRange(found)
+        tv.scrollRangeToVisible(found)
+    }
+
+    /// Apply a Ready-panel claim's correction the way the Fact-check panel does.
+    private func applyReadinessCorrection(_ issue: ReadinessIssue) -> Bool {
+        let claim = FactCheckClaimState(
+            id: issue.claimId,
+            claim: issue.text,
+            kind: nil,
+            offset: issue.offset,
+            status: .verified,
+            verdict: issue.verdict.flatMap(FactCheckVerdict.init(rawValue:)),
+            suggestedCorrection: issue.suggestedCorrection
+        )
+        return applyCorrection(claim)
     }
 
     /// Put the claim's correction into the draft. Only the words that change are replaced, and

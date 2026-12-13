@@ -343,7 +343,7 @@ struct StylePanel: View {
 
 // MARK: - Rows
 
-private struct ProofRow: View {
+struct ProofRow: View {
     let issue: ProofIssue
     let onShow: () -> Void
     let onFix: () -> Void

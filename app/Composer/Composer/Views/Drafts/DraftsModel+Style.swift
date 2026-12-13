@@ -66,8 +66,11 @@ extension DraftsModel {
         styleNotApplied = []
         styleBusy = false
         styleCheckedMarkdown = nil
-        proofIssues = []
-        proofChecked = false
+        // The Ready panel shows the proofreader's findings too
+        if !isReadyPanelOpen {
+            proofIssues = []
+            proofChecked = false
+        }
     }
 
     private func handleStyleEvent(_ event: StyleStreamEvent) {

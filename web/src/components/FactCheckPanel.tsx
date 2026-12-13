@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   streamFactCheck,
   type FactCheckExtractedClaim,
@@ -41,6 +42,7 @@ export function FactCheckPanel({
   onLocate,
   onOpenItem,
 }: Props) {
+  const qc = useQueryClient()
   const [claims, setClaims] = useState<ClaimState[] | null>(null)
   const [summary, setSummary] = useState<{ found: number; unchecked: string[] } | null>(null)
   const [phase, setPhase] = useState<'extracting' | 'verifying' | 'done' | 'error'>(
@@ -103,6 +105,8 @@ export function FactCheckPanel({
           } else if (ev.type === 'done') {
             setSummary({ found: ev.found_in_library, unchecked: ev.unchecked })
             setPhase('done')
+            // A whole-draft check is kept as the draft's last: the Ready panel shows it
+            if (!selection) qc.invalidateQueries({ queryKey: ['readiness', draftId] })
           }
         }
       } catch (e) {

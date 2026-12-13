@@ -287,6 +287,105 @@ export type FactCheckStreamEvent =
     }
   | { type: 'error'; message: string; claim_id?: string }
 
+// ─── readiness ────────────────────────────────────────
+
+/** An open issue from the last whole-draft fact-check. */
+export interface ReadinessIssue {
+  id: string
+  check: 'factcheck'
+  claim_id: string
+  text: string
+  /** Where the claim was when it was checked; may have moved if the check is out of date */
+  offset: number | null
+  length: number | null
+  status: 'checked' | 'failed'
+  verdict: FactCheckVerdict | null
+  library_verdict: FactCheckVerdict | null
+  reason: string
+  suggested_correction: string | null
+  dismissed: boolean
+}
+
+export interface Readiness {
+  /** The fact-check is current and nothing it found is still open */
+  ready: boolean
+  open: number
+  factcheck:
+    | { status: 'never' }
+    | {
+        status: 'current' | 'stale'
+        checked_at: string
+        claims_checked: number
+        found_in_library: number
+        unchecked: string[]
+      }
+  style: { status: 'not_checked'; reason: string }
+  issues: ReadinessIssue[]
+  /** What wasn't checked, in plain words */
+  gaps: string[]
+}
+
+export const getReadiness = (draftId: string) =>
+  api.get<Readiness>(`/drafts/${draftId}/readiness`)
+
+export const dismissReadinessIssue = (draftId: string, claimId: string, dismissed: boolean) =>
+  api.post<Readiness>(`/drafts/${draftId}/readiness/dismiss`, {
+    claim_id: claimId,
+    dismissed,
+  })
+
+export type ReadinessStreamEvent =
+  | { type: 'extracted'; count: number }
+  | { type: 'checked' }
+  | { type: 'readiness'; readiness: Readiness }
+  | { type: 'error'; message: string }
+
+/** Runs whatever check is missing or out of date, then reports readiness. */
+export async function* streamReadiness(
+  draftId: string,
+  signal?: AbortSignal
+): AsyncGenerator<ReadinessStreamEvent> {
+  const headers = new Headers({ Accept: 'text/event-stream' })
+  if (API_KEY) headers.set('X-API-Key', API_KEY)
+  const res = await fetch(`/api/drafts/${draftId}/readiness`, {
+    method: 'POST',
+    headers,
+    signal,
+  })
+  if (!res.ok || !res.body) {
+    const text = await res.text().catch(() => res.statusText)
+    throw new ApiError(res.status, text || res.statusText)
+  }
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let sep = buffer.indexOf('\n\n')
+      while (sep >= 0) {
+        const record = buffer.slice(0, sep)
+        buffer = buffer.slice(sep + 2)
+        sep = buffer.indexOf('\n\n')
+        if (record.startsWith('event: readiness')) {
+          const data = record.slice(record.indexOf('data:') + 5).trim()
+          yield { type: 'readiness', readiness: JSON.parse(data) as Readiness }
+          continue
+        }
+        const event = parseFactCheckRecord(record)
+        if (event?.type === 'extracted') yield { type: 'extracted', count: event.claims.length }
+        else if (event?.type === 'verdict') yield { type: 'checked' }
+        else if (event?.type === 'error' && event.claim_id) yield { type: 'checked' }
+        else if (event?.type === 'error') yield { type: 'error', message: event.message }
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 export interface StreamFactCheckParams {
   draftId: string
   selection?: string | null

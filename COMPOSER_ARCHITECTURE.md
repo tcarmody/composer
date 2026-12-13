@@ -488,6 +488,10 @@ PATCH  /drafts/{id}               body change labeled by origin: edit | assist |
 GET    /drafts/{id}/revisions     earlier versions, newest first
 GET    /drafts/{id}/revisions/{rev}
 POST   /drafts/{id}/revisions/{rev}/restore
+POST   /drafts/{id}/factcheck     streamed; a whole-draft check is kept for readiness
+GET    /drafts/{id}/readiness     open fact-check claims in draft order, and what wasn't checked
+POST   /drafts/{id}/readiness     streamed; fact-checks if missing or out of date, then readiness
+POST   /drafts/{id}/readiness/dismiss   body: { claim_id, dismissed }
 POST   /drafts/{id}/export       body: { format: 'markdown' | 'html' }
 POST   /drafts/from-collection   create a draft scaffolded from a collection
 

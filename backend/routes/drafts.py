@@ -1,6 +1,7 @@
 """Drafts routes. X-API-Key guarded."""
 
 import asyncio
+import json
 from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -12,6 +13,7 @@ from ..config import get_chunks_repo, get_drafts_repo, get_items_repo, get_notes
 from ..repositories import DraftsRepository
 from ..repositories.chunks import ChunksRepository
 from ..repositories.items import ItemRepository
+from ..repositories.drafts import body_hash
 from ..repositories.notes import NotesRepository
 from ..schemas import (
     AssistCheck,
@@ -20,6 +22,7 @@ from ..schemas import (
     DraftAssistResponse,
     DraftCreateRequest,
     DraftFactCheckRequest,
+    ReadinessDismissRequest,
     DraftListResponse,
     DraftPatchRequest,
     DraftResponse,
@@ -32,6 +35,7 @@ from ..schemas import (
 from ..services.assist import AssistError, run_assist
 from ..services.assist_check import check_assist
 from ..services.factcheck import LibraryPassage, library_finder, stream_factcheck_sse
+from ..services.readiness import readiness
 from ..services.search import hybrid_search
 from ..services.indexer import deindex, index_draft
 
@@ -216,18 +220,14 @@ async def assist_draft(
     )
 
 
-@router.post("/{draft_id}/factcheck")
-async def factcheck_draft(
+def _library_finder(
     draft_id: str,
-    payload: DraftFactCheckRequest,
-    drafts: DraftsRepository = Depends(get_drafts_repo),
-    chunks: ChunksRepository = Depends(get_chunks_repo),
-    items: ItemRepository = Depends(get_items_repo),
-    notes: NotesRepository = Depends(get_notes_repo),
-) -> StreamingResponse:
-    draft = drafts.get(draft_id)
-    if not draft:
-        raise HTTPException(status_code=404, detail="Draft not found")
+    drafts: DraftsRepository,
+    chunks: ChunksRepository,
+    items: ItemRepository,
+    notes: NotesRepository,
+):
+    """The fact-check's library search: the draft's own sources first, then the library."""
 
     async def search_library(claim: str, limit: int) -> list[LibraryPassage]:
         hits, _ = await hybrid_search(
@@ -244,16 +244,101 @@ async def factcheck_draft(
             for h in hits
         ]
 
-    find_evidence = library_finder(
+    return library_finder(
         source_item_ids=[s.item_id for s in drafts.list_sources(draft_id)],
         search=search_library,
     )
+
+
+_SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+
+
+@router.post("/{draft_id}/factcheck")
+async def factcheck_draft(
+    draft_id: str,
+    payload: DraftFactCheckRequest,
+    drafts: DraftsRepository = Depends(get_drafts_repo),
+    chunks: ChunksRepository = Depends(get_chunks_repo),
+    items: ItemRepository = Depends(get_items_repo),
+    notes: NotesRepository = Depends(get_notes_repo),
+) -> StreamingResponse:
+    draft = drafts.get(draft_id)
+    if not draft:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    whole_draft = not (payload.selection or "").strip()
     return StreamingResponse(
         stream_factcheck_sse(
             draft_body=draft.body,
             selection=payload.selection,
-            find_evidence=find_evidence,
+            find_evidence=_library_finder(draft_id, drafts, chunks, items, notes),
+            # A whole-draft check is kept for the Ready tab; a selection's isn't
+            on_done=(
+                (lambda result: drafts.record_factcheck(draft_id, body=draft.body, result=result))
+                if whole_draft else None
+            ),
         ),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        headers=_SSE_HEADERS,
     )
+
+
+@router.get("/{draft_id}/readiness")
+async def get_readiness(
+    draft_id: str,
+    drafts: DraftsRepository = Depends(get_drafts_repo),
+) -> dict:
+    """What's still open before the draft is published, from the checks already run."""
+    draft = drafts.get(draft_id)
+    if not draft:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    return readiness(draft, drafts.last_factcheck(draft_id))
+
+
+@router.post("/{draft_id}/readiness")
+async def run_readiness(
+    draft_id: str,
+    drafts: DraftsRepository = Depends(get_drafts_repo),
+    chunks: ChunksRepository = Depends(get_chunks_repo),
+    items: ItemRepository = Depends(get_items_repo),
+    notes: NotesRepository = Depends(get_notes_repo),
+) -> StreamingResponse:
+    """Runs the whole-draft fact-check if it's missing or out of date, streaming its
+    events, then sends a `readiness` event with the same payload as GET."""
+    draft = drafts.get(draft_id)
+    if not draft:
+        raise HTTPException(status_code=404, detail="Draft not found")
+
+    async def stream():
+        run = drafts.last_factcheck(draft_id)
+        if run is None or run.body_hash != body_hash(draft.body):
+            async for chunk in stream_factcheck_sse(
+                draft_body=draft.body,
+                selection=None,
+                find_evidence=_library_finder(draft_id, drafts, chunks, items, notes),
+                on_done=lambda result: drafts.record_factcheck(
+                    draft_id, body=draft.body, result=result
+                ),
+            ):
+                yield chunk
+        current = drafts.get(draft_id)
+        if current is not None:
+            payload = readiness(current, drafts.last_factcheck(draft_id))
+            yield f"event: readiness\ndata: {json.dumps(payload)}\n\n".encode()
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers=_SSE_HEADERS)
+
+
+@router.post("/{draft_id}/readiness/dismiss")
+async def dismiss_issue(
+    draft_id: str,
+    payload: ReadinessDismissRequest,
+    drafts: DraftsRepository = Depends(get_drafts_repo),
+) -> dict:
+    """Set a fact-check claim aside (or bring it back), and return the readiness."""
+    draft = drafts.get(draft_id)
+    if not draft:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    run = drafts.dismiss_claim(draft_id, payload.claim_id, payload.dismissed)
+    if run is None:
+        raise HTTPException(status_code=409, detail="This draft hasn't been fact-checked")
+    return readiness(draft, run)

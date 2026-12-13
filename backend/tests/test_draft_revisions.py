@@ -4,7 +4,7 @@ what made the change, and any version can be put back."""
 import sqlite3
 
 from backend.config import state
-from backend.database import Database
+from backend.database import SCHEMA_VERSION, Database
 from backend.services import sync
 
 
@@ -190,6 +190,6 @@ def test_an_existing_database_gains_the_table(tmp_path):
     conn.close()
 
     db = Database(path)
-    assert db.version() == 8
+    assert db.version() == SCHEMA_VERSION
     with db.conn() as c:
         c.execute("SELECT * FROM draft_revisions").fetchall()

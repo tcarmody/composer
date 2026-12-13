@@ -31,7 +31,8 @@ GUARDED = [
     ("POST", "/collections/c1/compile", {}),
 ]
 
-# Writes under these prefixes that change nothing stored, so stay open on a read-only copy
+# Writes under these prefixes that change nothing the writer wrote, so stay open on a
+# read-only copy. (A fact-check keeps its result, local check data that never syncs.)
 OPEN = {
     ("POST", "/drafts/{draft_id}/assist"),
     ("POST", "/drafts/{draft_id}/factcheck"),
@@ -39,6 +40,8 @@ OPEN = {
     ("POST", "/drafts/{draft_id}/style/flags/{flag_id}"),
     ("POST", "/drafts/{draft_id}/style/fixes/{fix_id}"),
     ("POST", "/drafts/{draft_id}/style/rewrite"),
+    ("POST", "/drafts/{draft_id}/readiness"),
+    ("POST", "/drafts/{draft_id}/readiness/dismiss"),
 }
 
 

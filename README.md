@@ -146,6 +146,28 @@ date. At the end the panel says how many claims the library covered and lists an
 the first eight, which weren't checked: select a passage to check those. See
 `backend/services/factcheck.py`.
 
+## Ready to publish?
+
+**Ready?** opens one list of what's still open in a draft before it goes out, in the order it
+appears in the draft:
+
+- **Fact-check claims** the web didn't support (contradicted, needs context, unverified, or a
+  check that failed), and any your own library contradicts. A whole-draft fact-check is kept
+  (`factcheck_runs`, one per draft, local only), so its results outlast the panel; checking a
+  selection isn't kept.
+- **Spelling and grammar** from the proofreader, on the Mac. The web panel says it isn't checked
+  there.
+- **What wasn't checked**, in plain words: a fact-check never run, one made before the latest
+  edit ("out of date"), claims past the first eight, and style. Style isn't run here yet: it
+  waits until a draft has a publication to check against.
+
+**Check** saves the draft, then runs the fact-check only if it's missing or out of date. Click a
+claim to select it in the draft; on the Mac, **Apply** puts in a correction and **Fix** a
+proofreading repair. **Dismiss** sets a claim aside (a new check starts over). The draft is
+**Ready** when the fact-check is current and nothing is open. It never blocks export. Any edit,
+an applied correction included, puts the check out of date. See
+`backend/services/readiness.py`.
+
 ## AI Assist's fact check
 
 Every AI Assist suggestion (rewrite, tighten, expand, summarize, audio) comes back with a check

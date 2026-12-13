@@ -416,6 +416,91 @@ final class APIClient {
 
     // MARK: - Fact-check (SSE)
 
+    // MARK: Readiness
+
+    func readiness(draftId: String) async throws -> Readiness {
+        try await request("/drafts/\(draftId)/readiness")
+    }
+
+    /// Set a fact-check claim aside, or bring it back.
+    func dismissReadinessIssue(draftId: String, claimId: String, dismissed: Bool) async throws -> Readiness {
+        let body = try JSONSerialization.data(withJSONObject: ["claim_id": claimId, "dismissed": dismissed])
+        return try await request("/drafts/\(draftId)/readiness/dismiss", method: "POST", body: body)
+    }
+
+    /// Runs the fact-check if it's missing or out of date, then reports readiness.
+    func streamReadiness(draftId: String) -> AsyncThrowingStream<ReadinessStreamEvent, Error> {
+        sse(path: "/drafts/\(draftId)/readiness", payload: nil) { name, data in
+            if name == "readiness" {
+                return (try? JSONDecoder().decode(Readiness.self, from: data)).map { .readiness($0) }
+            }
+            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+            switch FactCheckStreamEvent.parse(name: name, json: json) {
+            case .extracted(let claims): return .extracted(count: claims.count)
+            case .verdict: return .checked
+            case .error(_, let claimId?) where !claimId.isEmpty: return .checked
+            case .error(let message, _): return .error(message)
+            default: return nil
+            }
+        }
+    }
+
+    /// A POST answered with server-sent events, each turned into an `Event` by `parse`
+    /// (nil to skip it).
+    private func sse<Event>(
+        path: String,
+        payload: [String: Any]?,
+        parse: @escaping @Sendable (String, Data) -> Event?
+    ) -> AsyncThrowingStream<Event, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    guard let url = URL(string: path, relativeTo: baseURL) else { throw APIError.invalidURL }
+                    var req = URLRequest(url: url)
+                    req.httpMethod = "POST"
+                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                    req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+                    if let key = apiKey, !key.isEmpty {
+                        req.setValue(key, forHTTPHeaderField: "X-API-Key")
+                    }
+                    req.httpBody = try JSONSerialization.data(withJSONObject: payload ?? [:])
+                    req.timeoutInterval = 240
+                    let (bytes, response) = try await session.bytes(for: req)
+                    guard let http = response as? HTTPURLResponse else {
+                        throw APIError.http(status: -1, body: "")
+                    }
+                    if !(200..<300).contains(http.statusCode) {
+                        var body = ""
+                        for try await line in bytes.lines {
+                            body += line + "\n"
+                            if body.count > 500 { break }
+                        }
+                        throw APIError.http(status: http.statusCode, body: body)
+                    }
+                    var eventName: String?
+                    for try await line in bytes.lines {
+                        if line.isEmpty {
+                            eventName = nil
+                        } else if line.hasPrefix("event:") {
+                            eventName = String(line.dropFirst("event:".count)).trimmingCharacters(in: .whitespaces)
+                        } else if line.hasPrefix("data:"), let name = eventName,
+                                  let data = String(line.dropFirst("data:".count))
+                                      .trimmingCharacters(in: .whitespaces).data(using: .utf8),
+                                  let event = parse(name, data) {
+                            continuation.yield(event)
+                        }
+                    }
+                    continuation.finish()
+                } catch is CancellationError {
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
     func streamFactCheck(
         draftId: String,
         selection: String?

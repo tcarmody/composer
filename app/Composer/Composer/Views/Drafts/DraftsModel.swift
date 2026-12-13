@@ -85,6 +85,10 @@ final class DraftsModel: ObservableObject {
     @Published var proofIssues: [ProofIssue] = []
     @Published var proofChecked = false
     var proofIgnored: Set<String> = []
+    // Readiness, the Ready panel: see DraftsModel+Readiness.swift
+    @Published var readinessPhase: ReadinessPhase = .idle
+    @Published var readiness: Readiness?
+    var readinessTask: Task<Void, Never>?
     @Published var pendingDelete: Draft?
     /// The draft whose History sheet is open
     @Published var historyDraftId: String?
@@ -287,6 +291,8 @@ final class DraftsModel: ObservableObject {
             self.editorState = .editing(updated, self.editorAttributed, markdown)
             self.isDirty = false
             self.refreshList()
+            // A save may have put the kept fact-check out of date
+            if self.isReadyPanelOpen, !self.isReadinessChecking { self.refreshReadiness() }
         } catch {
             self.editorState = .error(error.localizedDescription)
         }
