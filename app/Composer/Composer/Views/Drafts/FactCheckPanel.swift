@@ -41,8 +41,19 @@ struct FactCheckPanel: View {
                         ClaimRow(
                             claim: claim,
                             onLocate: { onLocate(claim) },
-                            onApply: { onApplyCorrection(claim) }
+                            onApply: { onApplyCorrection(claim) },
+                            onOpenItem: { app.openItem(id: $0) }
                         )
+                    }
+                    if case .done = model.factCheckPhase, !model.factCheckClaims.isEmpty {
+                        let n = model.factCheckClaims.count
+                        Text("Your library covered \(model.factCheckFoundInLibrary) of \(n) claim\(n == 1 ? "" : "s"); every claim was also checked on the web.")
+                            .paneFont(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !model.factCheckUnchecked.isEmpty {
+                        uncheckedBox(model.factCheckUnchecked)
                     }
                 }
                 .padding(Spacing.medium)
@@ -93,6 +104,26 @@ struct FactCheckPanel: View {
         }
     }
 
+    private func uncheckedBox(_ claims: [String]) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xsmall) {
+            Text("\(claims.count) more claim\(claims.count == 1 ? "" : "s") not checked")
+                .paneFont(.caption, weight: .bold)
+            Text("A check covers the \(model.factCheckClaims.count) most important. Select a passage to check these:")
+                .paneFont(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(Array(claims.enumerated()), id: \.offset) { _, claim in
+                Text("\u{2022} \u{201C}\(claim)\u{201D}")
+                    .paneFont(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+        }
+        .padding(Spacing.medium)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(StatusTone.neutral.border(scheme), lineWidth: 1))
+    }
+
     private func errorBanner(_ message: String) -> some View {
         Text(message)
             .paneFont(.caption)
@@ -110,6 +141,7 @@ private struct ClaimRow: View {
     let claim: FactCheckClaimState
     let onLocate: () -> Void
     let onApply: () -> Bool
+    let onOpenItem: (String) -> Void
 
     @State private var applyFailed = false
 
@@ -133,7 +165,7 @@ private struct ClaimRow: View {
             case .pending:
                 HStack(spacing: Spacing.small) {
                     ProgressView().controlSize(.small)
-                    Text("Searching the web…").paneFont(.caption).foregroundStyle(.secondary)
+                    Text("Checking your library and the web…").paneFont(.caption).foregroundStyle(.secondary)
                 }
             case .failed(let msg):
                 Text(msg)
@@ -152,30 +184,11 @@ private struct ClaimRow: View {
                     correctionBlock(correction)
                 }
                 if !claim.sources.isEmpty {
-                    VStack(alignment: .leading, spacing: Spacing.xsmall) {
-                        ForEach(claim.sources.prefix(4), id: \.id) { source in
-                            VStack(alignment: .leading, spacing: Spacing.tight) {
-                                Button {
-                                    if let url = URL(string: source.url) {
-                                        NSWorkspace.shared.open(url)
-                                    }
-                                } label: {
-                                    Text(source.title)
-                                        .paneFont(.caption)
-                                        .lineLimit(1)
-                                }
-                                .buttonStyle(.link)
-                                if let snippet = source.snippet {
-                                    Text(snippet)
-                                        .paneFont(.caption2)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
-                                        .textSelection(.enabled)
-                                }
-                            }
-                        }
-                    }
-                    .padding(.top, Spacing.tight)
+                    sourceList(Array(claim.sources.prefix(4)))
+                        .padding(.top, Spacing.tight)
+                }
+                if let library = claim.library {
+                    libraryBlock(library)
                 }
             }
         }
@@ -185,6 +198,78 @@ private struct ClaimRow: View {
             RoundedRectangle(cornerRadius: 6)
                 .stroke(borderColor, lineWidth: 1)
         )
+    }
+
+    /// What the writer's library says, under the web verdict.
+    private func libraryBlock(_ finding: FactCheckLibraryFinding) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xsmall) {
+            Divider()
+            HStack(spacing: Spacing.xsmall) {
+                Text("In your library:")
+                    .paneFont(.caption, weight: .bold)
+                Label(finding.verdict.label, systemImage: finding.verdict.symbol)
+                    .paneFont(.caption)
+                    .foregroundStyle(tone(for: finding.verdict).accent)
+            }
+            if !finding.explanation.isEmpty {
+                Text(finding.explanation)
+                    .paneFont(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+            if let correction = finding.suggestedCorrection {
+                (Text("Your source has: ").foregroundStyle(.orange) + Text(correction))
+                    .paneFont(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+            sourceList(finding.sources)
+        }
+        .padding(.top, Spacing.tight)
+    }
+
+    private func sourceList(_ sources: [FactCheckSource]) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xsmall) {
+            ForEach(sources, id: \.id) { source in
+                VStack(alignment: .leading, spacing: Spacing.tight) {
+                    Button {
+                        if let itemId = source.itemId {
+                            onOpenItem(itemId)
+                        } else if let url = URL(string: source.url) {
+                            NSWorkspace.shared.open(url)
+                        }
+                    } label: {
+                        HStack(spacing: Spacing.xsmall) {
+                            if source.isLibrary {
+                                Image(systemName: "books.vertical")
+                                    .accessibilityLabel("Library")
+                            }
+                            Text(source.title).lineLimit(1)
+                        }
+                        .paneFont(.caption)
+                    }
+                    .buttonStyle(.link)
+                    .help(source.isLibrary ? "Open this item in the Library" : source.url)
+                    if let snippet = source.snippet {
+                        Text(source.isLibrary ? "\u{201C}\(snippet)\u{201D}" : snippet)
+                            .paneFont(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+        }
+    }
+
+    private func tone(for verdict: FactCheckVerdict) -> StatusTone {
+        switch verdict {
+        case .supported: return .positive
+        case .contradicted: return .negative
+        case .needsContext: return .caution
+        case .unverified: return .neutral
+        }
     }
 
     private func correctionBlock(_ correction: String) -> some View {

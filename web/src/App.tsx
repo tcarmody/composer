@@ -39,6 +39,11 @@ export default function App() {
   const [draftsSelectedId, setDraftsSelectedId] = useState<string | null>(null)
   const [notesFocusNonce, setNotesFocusNonce] = useState(0)
   const [draftsFocusNonce, setDraftsFocusNonce] = useState(0)
+  const [libraryOpenId, setLibraryOpenId] = useState<string | null>(null)
+  const openItem = useCallback((itemId: string) => {
+    setLibraryOpenId(itemId)
+    setView('library')
+  }, [])
   const qc = useQueryClient()
 
   const onQuoteCreated = useCallback(
@@ -140,7 +145,13 @@ export default function App() {
           </div>
         </div>
       </header>
-      {view === 'library' && <Library onQuoteCreated={onQuoteCreated} />}
+      {view === 'library' && (
+        <Library
+          key={libraryOpenId ?? 'library'}
+          onQuoteCreated={onQuoteCreated}
+          initialSelectedId={libraryOpenId}
+        />
+      )}
       {view === 'collections' && <Collections />}
       {view === 'notes' && (
         <Notes
@@ -155,6 +166,7 @@ export default function App() {
           selectedId={draftsSelectedId}
           onSelect={setDraftsSelectedId}
           focusRequest={draftsFocusNonce}
+          onOpenItem={openItem}
         />
       )}
       {view === 'settings' && <Settings onClose={() => setView('library')} />}

@@ -128,6 +128,24 @@ Everything is kept for 30 days; after that, a draft keeps the newest version of 
 server thins them at startup and once a day. Versions stay on the instance that made them and are
 never synced.
 
+## Fact-checking a draft
+
+**Fact-check** (`POST /drafts/{id}/factcheck`, streamed) pulls the claims worth checking from the
+draft or the selection, most important first, and checks the first eight. Each one is checked two
+ways at once:
+
+- **Your library.** Up to six passages, from the draft's own sources first and then the rest of
+  the library (hybrid search), go to Claude as documents with citations on, so what it finds
+  points at the exact passage. No web access.
+- **The web.** The usual web-search check, which gives the verdict.
+
+When the library bears on a claim, the panel shows that under the verdict ("In your library:
+Supported", or "Contradicted" with what your source says), each passage labeled **Library** and
+opening its item when clicked. A source of yours that disagrees with the web may simply be out of
+date. At the end the panel says how many claims the library covered and lists any claims past
+the first eight, which weren't checked: select a passage to check those. See
+`backend/services/factcheck.py`.
+
 ## AI Assist's fact check
 
 Every AI Assist suggestion (rewrite, tighten, expand, summarize, audio) comes back with a check

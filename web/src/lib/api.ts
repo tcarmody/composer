@@ -245,6 +245,17 @@ export interface FactCheckSource {
   title: string
   url: string
   snippet: string | null
+  /** 'library': a passage from an item in the writer's library (item_id set) */
+  kind?: 'library' | 'web'
+  item_id?: string | null
+}
+
+/** What the writer's library says about a claim, alongside the web verdict. */
+export interface FactCheckLibraryFinding {
+  verdict: FactCheckVerdict
+  explanation: string
+  suggested_correction: string | null
+  sources: FactCheckSource[]
 }
 
 export interface FactCheckExtractedClaim {
@@ -264,8 +275,16 @@ export type FactCheckStreamEvent =
       explanation: string
       suggested_correction: string | null
       sources: FactCheckSource[]
+      library: FactCheckLibraryFinding | null
     }
-  | { type: 'done'; model_used: string }
+  | {
+      type: 'done'
+      model_used: string
+      /** Claims the library bore on */
+      found_in_library: number
+      /** Claims found past the cap, most important first, that weren't checked */
+      unchecked: string[]
+    }
   | { type: 'error'; message: string; claim_id?: string }
 
 export interface StreamFactCheckParams {
@@ -352,9 +371,15 @@ function parseFactCheckRecord(record: string): FactCheckStreamEvent | null {
         suggested_correction:
           (json.suggested_correction as string | null) ?? null,
         sources: (json.sources as FactCheckSource[]) ?? [],
+        library: (json.library as FactCheckLibraryFinding | null) ?? null,
       }
     case 'done':
-      return { type: 'done', model_used: (json.model_used as string) ?? '' }
+      return {
+        type: 'done',
+        model_used: (json.model_used as string) ?? '',
+        found_in_library: (json.found_in_library as number) ?? 0,
+        unchecked: (json.unchecked as string[]) ?? [],
+      }
     case 'error':
       return {
         type: 'error',

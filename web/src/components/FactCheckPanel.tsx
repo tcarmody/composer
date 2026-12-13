@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   streamFactCheck,
   type FactCheckExtractedClaim,
+  type FactCheckLibraryFinding,
   type FactCheckSource,
   type FactCheckVerdict,
 } from '../lib/api'
@@ -13,6 +14,7 @@ interface ClaimState extends FactCheckExtractedClaim {
   explanation?: string
   suggested_correction?: string | null
   sources?: FactCheckSource[]
+  library?: FactCheckLibraryFinding | null
   error?: string
 }
 
@@ -21,6 +23,15 @@ interface Props {
   selection: string | null
   onClose: () => void
   onLocate: (offset: number, length: number) => void
+  /** Opens a library item, from a library source */
+  onOpenItem?: (itemId: string) => void
+}
+
+const VERDICT_LABEL: Record<FactCheckVerdict, string> = {
+  supported: 'Supported',
+  contradicted: 'Contradicted',
+  unverified: 'Unverified',
+  needs_context: 'Needs context',
 }
 
 export function FactCheckPanel({
@@ -28,8 +39,10 @@ export function FactCheckPanel({
   selection,
   onClose,
   onLocate,
+  onOpenItem,
 }: Props) {
   const [claims, setClaims] = useState<ClaimState[] | null>(null)
+  const [summary, setSummary] = useState<{ found: number; unchecked: string[] } | null>(null)
   const [phase, setPhase] = useState<'extracting' | 'verifying' | 'done' | 'error'>(
     'extracting'
   )
@@ -66,6 +79,7 @@ export function FactCheckPanel({
                           explanation: ev.explanation,
                           suggested_correction: ev.suggested_correction,
                           sources: ev.sources,
+                          library: ev.library,
                         }
                       : c
                   )
@@ -87,6 +101,7 @@ export function FactCheckPanel({
               setPhase('error')
             }
           } else if (ev.type === 'done') {
+            setSummary({ found: ev.found_in_library, unchecked: ev.unchecked })
             setPhase('done')
           }
         }
@@ -147,8 +162,31 @@ export function FactCheckPanel({
           </div>
         )}
         {claims?.map((c) => (
-          <ClaimCard key={c.id} claim={c} onLocate={onLocate} />
+          <ClaimCard key={c.id} claim={c} onLocate={onLocate} onOpenItem={onOpenItem} />
         ))}
+        {summary && claims && claims.length > 0 && (
+          <div className="text-xs text-muted-foreground px-1 pt-1">
+            Your library covered {summary.found} of {claims.length} claim
+            {claims.length === 1 ? '' : 's'}; every claim was also checked on the web.
+          </div>
+        )}
+        {summary && summary.unchecked.length > 0 && (
+          <div className="text-xs border rounded-md p-3 space-y-1">
+            <div className="font-medium">
+              {summary.unchecked.length} more claim{summary.unchecked.length === 1 ? '' : 's'} not
+              checked
+            </div>
+            <div className="text-muted-foreground">
+              A check covers the {claims?.length ?? 0} most important. Select a passage to check
+              these:
+            </div>
+            <ul className="list-disc pl-4 space-y-0.5">
+              {summary.unchecked.map((u, i) => (
+                <li key={i}>“{u}”</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </aside>
   )
@@ -157,9 +195,11 @@ export function FactCheckPanel({
 function ClaimCard({
   claim,
   onLocate,
+  onOpenItem,
 }: {
   claim: ClaimState
   onLocate: (offset: number, length: number) => void
+  onOpenItem?: (itemId: string) => void
 }) {
   const locatable =
     claim.offset !== null && claim.length !== null && claim.length !== undefined
@@ -186,7 +226,7 @@ function ClaimCard({
         </button>
       </div>
       {claim.status === 'pending' && (
-        <div className="text-xs text-muted-foreground">Searching the web…</div>
+        <div className="text-xs text-muted-foreground">Checking your library and the web…</div>
       )}
       {claim.status === 'failed' && (
         <div className="text-xs text-red-600">
@@ -205,27 +245,68 @@ function ClaimCard({
         </div>
       )}
       {claim.sources && claim.sources.length > 0 && (
-        <ul className="text-xs space-y-1 pt-1">
-          {claim.sources.slice(0, 4).map((s, i) => (
-            <li key={i} className="leading-snug">
-              <a
-                href={s.url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-blue-600 hover:underline"
-              >
-                {s.title}
-              </a>
-              {s.snippet && (
-                <div className="text-muted-foreground line-clamp-2">
-                  {s.snippet}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+        <SourceList sources={claim.sources.slice(0, 4)} onOpenItem={onOpenItem} />
+      )}
+      {claim.library && (
+        <div className="text-xs border-t pt-2 space-y-1">
+          <div className="font-medium">
+            In your library:{' '}
+            <span className={cn('px-1 rounded', verdictPillTone(claim.library.verdict))}>
+              {VERDICT_LABEL[claim.library.verdict]}
+            </span>
+          </div>
+          {claim.library.explanation && (
+            <p className="text-muted-foreground leading-relaxed">{claim.library.explanation}</p>
+          )}
+          {claim.library.suggested_correction && (
+            <div className="border-l-2 border-amber-400 pl-2 py-0.5">
+              <span className="text-amber-700">Your source has: </span>
+              {claim.library.suggested_correction}
+            </div>
+          )}
+          <SourceList sources={claim.library.sources} onOpenItem={onOpenItem} />
+        </div>
       )}
     </article>
+  )
+}
+
+function SourceList({
+  sources,
+  onOpenItem,
+}: {
+  sources: FactCheckSource[]
+  onOpenItem?: (itemId: string) => void
+}) {
+  return (
+    <ul className="text-xs space-y-1 pt-1">
+      {sources.map((s, i) => (
+        <li key={i} className="leading-snug">
+          {s.kind === 'library' && s.item_id ? (
+            <button
+              onClick={() => onOpenItem?.(s.item_id as string)}
+              disabled={!onOpenItem}
+              className="text-left text-blue-600 hover:underline disabled:text-foreground disabled:no-underline"
+              title="Open this item in the Library"
+            >
+              <span className="text-[10px] uppercase tracking-wide text-muted-foreground mr-1">
+                Library
+              </span>
+              {s.title}
+            </button>
+          ) : (
+            <a href={s.url} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
+              {s.title}
+            </a>
+          )}
+          {s.snippet && (
+            <div className="text-muted-foreground line-clamp-2">
+              {s.kind === 'library' ? `“${s.snippet}”` : s.snippet}
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
   )
 }
 
