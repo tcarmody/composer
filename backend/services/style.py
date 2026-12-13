@@ -138,8 +138,21 @@ def payload(check: StyleCheck, current_body: str | None = None) -> dict:
     return data
 
 
+def version() -> str:
+    """The checker's version, from its pyproject.toml: Composer pins the submodule to the tag
+    `v<version>` (`make style-update TAG=...`)."""
+    from importlib.metadata import PackageNotFoundError
+    from importlib.metadata import version as package_version
+
+    try:
+        return package_version("batchstyle")
+    except PackageNotFoundError:
+        return "unknown"
+
+
 def plans() -> dict:
-    """The model choices, which can run here, and the default; and which guide is in use."""
+    """The model choices, which can run here, and the default; which guide is in use; and the
+    checker's version."""
     _configure()
     from batchstyle import llm
     from batchstyle.guide import default_guide
@@ -150,6 +163,7 @@ def plans() -> dict:
         "default": llm.plan().id,
         "guide": {"name": os.path.basename(guide.path), "bundled": guide.is_bundled,
                   "entries": len(guide.entries)},
+        "version": version(),
     }
 
 

@@ -1,4 +1,4 @@
-.PHONY: setup backend web dev test clean app app-run app-test check
+.PHONY: setup backend web dev test clean app app-run app-test check style-update
 
 # One-time setup. uv installs the Python in .python-version (3.14) into .venv
 # itself, so the system python3 doesn't matter. Install uv once with
@@ -23,6 +23,21 @@ dev:
 	@echo "Run these in two terminals:"
 	@echo "  make backend"
 	@echo "  make web"
+
+# Move the style checker (the vendor/style submodule) to a release tag, relock, and test:
+#   make style-update TAG=v0.2.0
+# Then commit vendor/style and uv.lock together. The tag's version must match the one in
+# style's pyproject.toml, which is what GET /style/plans reports.
+style-update:
+	@test -n "$(TAG)" || { echo "Usage: make style-update TAG=v0.2.0"; exit 1; }
+	git -C vendor/style fetch --tags origin
+	git -C vendor/style checkout --detach "refs/tags/$(TAG)"
+	@grep -q '^version = "$(patsubst v%,%,$(TAG))"' vendor/style/pyproject.toml || \
+		{ echo "$(TAG) doesn't match the version in vendor/style/pyproject.toml"; exit 1; }
+	uv lock
+	uv sync
+	uv run pytest backend/tests/ -q
+	@echo "vendor/style is at $(TAG). Commit vendor/style and uv.lock together."
 
 # Run backend tests
 test:
