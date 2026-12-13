@@ -418,3 +418,32 @@ class DraftsRepository:
                 (json.dumps(ids), draft_id),
             )
         return self.last_factcheck(draft_id)
+
+    # -- style checks ------------------------------------------------------------------------
+
+    def save_style_check(self, draft_id: str, *, markdown: str, applied: bool, analysis: bytes) -> None:
+        """Keep the draft's style check, replacing the one before. Nothing if the draft is gone."""
+        with self.db.conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO style_checks (draft_id, markdown, applied, analysis)
+                SELECT id, ?, ?, ? FROM drafts WHERE id = ?
+                ON CONFLICT(draft_id) DO UPDATE SET
+                    markdown = excluded.markdown, applied = excluded.applied,
+                    analysis = excluded.analysis, updated_at = datetime('now')
+                """,
+                (markdown, int(applied), analysis, draft_id),
+            )
+
+    def load_style_check(self, draft_id: str) -> tuple[str, bool, bytes] | None:
+        """The kept check's Markdown, whether it was applied, and its analysis."""
+        with self.db.conn() as conn:
+            row = conn.execute(
+                "SELECT markdown, applied, analysis FROM style_checks WHERE draft_id = ?",
+                (draft_id,),
+            ).fetchone()
+            return (row["markdown"], bool(row["applied"]), bytes(row["analysis"])) if row else None
+
+    def delete_style_check(self, draft_id: str) -> None:
+        with self.db.conn() as conn:
+            conn.execute("DELETE FROM style_checks WHERE draft_id = ?", (draft_id,))

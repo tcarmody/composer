@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
+import { RuleStatsSection } from './RuleStatsSection'
 import {
   clearLLMKey,
   getLLMKeys,
@@ -161,6 +162,8 @@ export function Settings({ onClose }: Props) {
             </div>
           )}
         </section>
+
+        <RuleStatsSection />
       </div>
     </div>
   )

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Iterator
 
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 
 class Database:
@@ -189,6 +189,18 @@ class Database:
                 -- later edit shows as out of date; `result` is the claims and verdicts as
                 -- JSON; `dismissed` is a JSON list of claim ids the writer set aside.
                 -- Local only: never queued for sync. Version 9.
+                -- Each draft's style check, so a restart or deploy doesn't throw away the
+                -- writer's decisions: the Markdown it read, whether its changes were written
+                -- into the draft, and the checker's analysis with its decisions, serialized by
+                -- batchstyle.analysis_store. Local only: never queued for sync. Version 10.
+                CREATE TABLE IF NOT EXISTS style_checks (
+                    draft_id   TEXT PRIMARY KEY REFERENCES drafts(id) ON DELETE CASCADE,
+                    markdown   TEXT NOT NULL,
+                    applied    INTEGER NOT NULL DEFAULT 0,
+                    analysis   BLOB NOT NULL,
+                    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+
                 CREATE TABLE IF NOT EXISTS factcheck_runs (
                     draft_id   TEXT PRIMARY KEY REFERENCES drafts(id) ON DELETE CASCADE,
                     body_hash  TEXT NOT NULL,

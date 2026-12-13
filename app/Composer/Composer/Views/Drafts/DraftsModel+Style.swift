@@ -25,7 +25,9 @@ extension DraftsModel {
         }
     }
 
-    func startStyleCheck(plan: String? = nil) {
+    /// Check the draft's style. The backend resumes the draft's last check, decisions and all,
+    /// if the draft hasn't changed since; `fresh` starts over (Check again).
+    func startStyleCheck(plan: String? = nil, fresh: Bool = false) {
         guard case .editing = editorState else { return }
         styleTask?.cancel()
         stylePhase = .starting
@@ -41,7 +43,7 @@ extension DraftsModel {
             guard case .editing(let draft, _, let markdown) = self.editorState else { return }
             self.styleCheckedMarkdown = markdown
             do {
-                for try await event in self.api.streamStyleCheck(draftId: draft.id, plan: plan) {
+                for try await event in self.api.streamStyleCheck(draftId: draft.id, plan: plan, fresh: fresh) {
                     if Task.isCancelled { return }
                     self.handleStyleEvent(event)
                 }

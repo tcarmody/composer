@@ -602,6 +602,30 @@ export type StyleFlagAction =
 
 export const getStylePlans = () => api.get<StylePlans>('/style/plans')
 
+export interface RuleFigures {
+  shown: number
+  approved: number
+  edited: number
+  dismissed: number
+  decided: number
+  /** Approved or edited, out of those decided; null before any decision */
+  acceptance_rate: number | null
+  dismissal_rate: number | null
+}
+
+export interface RuleStats {
+  rules: {
+    rule_id: string
+    guide: string
+    all_time: RuleFigures
+    last_30_days: RuleFigures
+  }[]
+  threshold: number
+}
+
+/** How often each rule's flags were shown, approved, edited, and dismissed. */
+export const getStyleRuleStats = () => api.get<RuleStats>('/style/rules/stats')
+
 export const getStyleCheck = (draftId: string) =>
   api.get<StyleCheck>(`/drafts/${draftId}/style`)
 
@@ -657,6 +681,8 @@ export type StyleStreamEvent =
 export async function* streamStyleCheck(params: {
   draftId: string
   plan?: string | null
+  /** A new check even if the draft hasn't changed; otherwise the last one is resumed */
+  fresh?: boolean
   signal?: AbortSignal
 }): AsyncGenerator<StyleStreamEvent> {
   const headers = new Headers({
@@ -668,7 +694,10 @@ export async function* streamStyleCheck(params: {
   const res = await fetch(`/api/drafts/${params.draftId}/style`, {
     method: 'POST',
     headers,
-    body: JSON.stringify(params.plan ? { plan: params.plan } : {}),
+    body: JSON.stringify({
+      ...(params.plan ? { plan: params.plan } : {}),
+      ...(params.fresh ? { fresh: true } : {}),
+    }),
     signal: params.signal,
   })
   if (!res.ok || !res.body) {

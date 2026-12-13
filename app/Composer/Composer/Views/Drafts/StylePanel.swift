@@ -69,7 +69,7 @@ struct StylePanel: View {
                     ForEach(plans) { plan in
                         Button {
                             chosenPlan = plan.id
-                            model.startStyleCheck(plan: plan.id)
+                            model.startStyleCheck(plan: plan.id, fresh: true)
                         } label: {
                             Text(plan.available ? plan.label : "\(plan.label) — not set up")
                         }
@@ -79,7 +79,7 @@ struct StylePanel: View {
                     Divider()
                 }
                 Button("Check again") {
-                    model.startStyleCheck(plan: chosenPlan.isEmpty ? nil : chosenPlan)
+                    model.startStyleCheck(plan: chosenPlan.isEmpty ? nil : chosenPlan, fresh: true)
                 }
             } label: {
                 Image(systemName: "arrow.clockwise")

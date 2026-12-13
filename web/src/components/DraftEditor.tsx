@@ -59,6 +59,7 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
   const [style, setStyle] = useState<{
     run: number
     plan: string
+    fresh: boolean
     checkedBody: string
   } | null>(null)
   const [styleSaving, setStyleSaving] = useState(false)
@@ -94,7 +95,9 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
   }
 
   // The check reads the saved draft, so unsaved edits are saved first.
-  const startStyleCheck = async (plan = '') => {
+  // `fresh` starts over; otherwise the backend resumes the draft's last check if the draft
+  // hasn't changed since, with the decisions made on it.
+  const startStyleCheck = async (plan = '', fresh = false) => {
     setContextMenu(null)
     const loaded = loadedRef.current
     const dirty =
@@ -112,7 +115,7 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
       }
       setStyleSaving(false)
     }
-    setStyle((prev) => ({ run: (prev?.run ?? 0) + 1, plan, checkedBody: checked }))
+    setStyle((prev) => ({ run: (prev?.run ?? 0) + 1, plan, fresh, checkedBody: checked }))
   }
 
   // The backend has written the style check's changes: show what it saved.
@@ -409,12 +412,13 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
           key={style.run}
           draftId={data.id}
           plan={style.plan}
+          fresh={style.fresh}
           checkedBody={style.checkedBody}
           currentBody={body}
           onClose={() => setStyle(null)}
           onLocate={locateInDraft}
           onApplied={onStyleApplied}
-          onRecheck={(plan) => startStyleCheck(plan)}
+          onRecheck={(plan) => startStyleCheck(plan, true)}
         />
       )}
     </div>

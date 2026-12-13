@@ -216,3 +216,140 @@ def test_the_checker_names_composers_anthropic_workspace(client, monkeypatch):
     assert cfg["anthropic_workspace_id"] == "wrkspc_composer"
     sdk = llm.claude_provider(cfg).client
     assert sdk.default_headers["anthropic-workspace-id"] == "wrkspc_composer"
+
+
+# -- kept with the draft (item 12) ---------------------------------------------------------
+
+
+def restart(monkeypatch):
+    """What a backend restart does to checks in memory."""
+    monkeypatch.setattr(style, "_checks", {})
+
+
+def test_a_check_survives_a_restart_with_its_decisions(client, model, monkeypatch):
+    draft_id = make_draft(client)
+    done = check(client, draft_id)
+    flag = next(f for f in done["flags"] if f["passage"] == "crushed")
+    fix = next(f for f in done["fixes"] if f["rule_id"] == "us-periods")
+    client.post(f"/drafts/{draft_id}/style/flags/{flag['id']}", json={"action": "approve"})
+    client.post(f"/drafts/{draft_id}/style/fixes/{fix['id']}", json={"reverted": True})
+
+    restart(monkeypatch)
+    kept = client.get(f"/drafts/{draft_id}/style").json()
+    assert kept["id"] == done["id"]
+    assert next(f for f in kept["flags"] if f["id"] == flag["id"])["status"] == "approved"
+    assert "beat rivals" in kept["revised"] and "U.S. regulators" in kept["revised"]
+    assert kept["stale"] is False
+
+    # And it still applies
+    assert client.post(f"/drafts/{draft_id}/style/apply").status_code == 200
+    body = client.get(f"/drafts/{draft_id}").json()["body"]
+    assert "beat rivals" in body and "U.S. regulators" in body
+
+
+def test_the_reading_passes_findings_are_kept_when_they_hand_in(client, model, monkeypatch):
+    draft_id = make_draft(client)
+    check(client, draft_id)
+    restart(monkeypatch)
+    kept = client.get(f"/drafts/{draft_id}/style").json()
+    assert kept["reading"]["state"] == "done"
+    assert any(f["passage"] == "crushed" for f in kept["flags"])
+
+
+def test_a_kept_check_of_an_edited_draft_is_stale_and_cant_be_applied(client, monkeypatch):
+    draft_id = make_draft(client)
+    check(client, draft_id, use_model=False)
+    client.patch(f"/drafts/{draft_id}", json={"body": DRAFT + "\n\nA new line."})
+    restart(monkeypatch)
+    assert client.get(f"/drafts/{draft_id}/style").json()["stale"] is True
+    r = client.post(f"/drafts/{draft_id}/style/apply")
+    assert r.status_code == 409
+
+
+def test_an_applied_check_stays_spent_after_a_restart(client, monkeypatch):
+    draft_id = make_draft(client)
+    check(client, draft_id, use_model=False)
+    client.post(f"/drafts/{draft_id}/style/apply")
+    restart(monkeypatch)
+    assert client.get(f"/drafts/{draft_id}/style").json()["applied"] is True
+    assert client.post(f"/drafts/{draft_id}/style/apply").status_code == 409
+
+
+def test_a_check_cut_off_mid_read_says_so(client, monkeypatch):
+    draft_id = make_draft(client)
+    check(client, draft_id, use_model=False)
+    kept = style.get(draft_id)
+    with kept.analysis.lock:
+        kept.analysis.reading = {"state": "running", "phase": "reading", "pending": ["Pass 4"],
+                                 "done": [], "error": ""}
+    style._save(kept)
+    restart(monkeypatch)
+    reading = client.get(f"/drafts/{draft_id}/style").json()["reading"]
+    assert reading["state"] == "failed" and reading["error"] == "interrupted"
+
+
+def test_a_kept_check_that_no_longer_loads_is_dropped(client, monkeypatch):
+    from backend.config import state
+
+    draft_id = make_draft(client)
+    check(client, draft_id, use_model=False)
+    state.drafts.save_style_check(draft_id, markdown=DRAFT, applied=False, analysis=b"junk")
+    restart(monkeypatch)
+    assert client.get(f"/drafts/{draft_id}/style").status_code == 404
+    assert state.drafts.load_style_check(draft_id) is None
+
+
+def test_checking_an_unchanged_draft_again_resumes_the_last_check(client, model, monkeypatch):
+    draft_id = make_draft(client)
+    first = check(client, draft_id)
+    flag = next(f for f in first["flags"] if f["passage"] == "crushed")
+    client.post(f"/drafts/{draft_id}/style/flags/{flag['id']}", json={"action": "dismiss"})
+
+    restart(monkeypatch)
+    again = check(client, draft_id)
+    assert again["id"] == first["id"]
+    assert next(f for f in again["flags"] if f["id"] == flag["id"])["status"] == "dismissed"
+
+    # Asked for, a fresh check starts over
+    fresh = check(client, draft_id, fresh=True)
+    assert fresh["id"] != first["id"]
+    assert all(f["status"] == "open" for f in fresh["flags"])
+
+
+def test_an_edited_draft_gets_a_new_check(client):
+    draft_id = make_draft(client)
+    first = check(client, draft_id, use_model=False)
+    client.patch(f"/drafts/{draft_id}", json={"body": DRAFT + "\n\nMore."})
+    assert check(client, draft_id, use_model=False)["id"] != first["id"]
+
+
+def test_a_different_plan_or_mode_gets_a_new_check(client):
+    draft_id = make_draft(client)
+    first = check(client, draft_id, use_model=False)
+    # This one ran without the model; asking for the model reads again
+    assert check(client, draft_id)["id"] != first["id"]
+
+
+def test_deleting_a_draft_deletes_its_check(client):
+    from backend.config import state
+
+    draft_id = make_draft(client)
+    check(client, draft_id, use_model=False)
+    assert state.drafts.load_style_check(draft_id) is not None
+    client.delete(f"/drafts/{draft_id}")
+    assert state.drafts.load_style_check(draft_id) is None
+
+
+def test_rule_stats_count_what_was_shown_and_decided(client, model):
+    draft_id = make_draft(client)
+    done = check(client, draft_id)
+    flag = next(f for f in done["flags"] if f["passage"] == "crushed")
+    client.post(f"/drafts/{draft_id}/style/flags/{flag['id']}", json={"action": "dismiss"})
+
+    stats = client.get("/style/rules/stats").json()
+    row = next(r for r in stats["rules"] if r["rule_id"] == flag["rule_id"])
+    assert row["all_time"]["shown"] >= 1
+    assert row["all_time"]["dismissed"] == 1
+    assert row["all_time"]["acceptance_rate"] == 0.0
+    assert row["last_30_days"]["dismissed"] == 1
+    assert stats["threshold"] >= 1

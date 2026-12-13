@@ -13,11 +13,16 @@ The checker is the `batchstyle` library from the vendor/style submodule (see its
   secret store, read on every call, so a key changed in Settings applies to the next check.
   The checker's Claude calls carry Composer's `ANTHROPIC_WORKSPACE_ID`, as Composer's own do.
   `STYLE_PLAN` chooses the default models (see `batchstyle.llm.plans`).
-- **One check per draft, held in memory.** A check is the checker's analysis plus the Markdown
-  it read. The reading passes run in the background, so a check returns as soon as the
+- **One check per draft, kept with the draft.** A check is the checker's analysis plus the
+  Markdown it read. The reading passes run in the background, so a check returns as soon as the
   mechanical fixes are made and fills in as the passes report. Decisions on it (accept, reject,
-  edit, undo a fix) are the checker's own (`batchstyle.session`). A backend restart forgets
-  checks; the panel runs a new one.
+  edit, undo a fix) are the checker's own (`batchstyle.session`). Each check is held in memory
+  and saved to the `style_checks` table (serialized by `batchstyle.analysis_store`) after the
+  mechanical stage, when the reading passes or a rewrite finish, after each decision, and on
+  apply, so a restart or deploy loses nothing. A check missing from memory is loaded from
+  there; one the restart caught mid-read says the passes were interrupted. Starting a check on a
+  draft that hasn't changed since its last one resumes that one, decisions and all, unless
+  asked for a fresh one.
 - **Applying is guarded.** The revision is written only if the draft's body is still the
   Markdown the check read. Otherwise the positions no longer fit, and the writer runs the check
   again.
@@ -29,12 +34,15 @@ beside Composer's database.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import threading
 from dataclasses import dataclass, field
 
-from ..config import config
+from ..config import config, state
 from . import secret_store
+
+logger = logging.getLogger(__name__)
 
 _configured = False
 _configure_lock = threading.Lock()
@@ -89,9 +97,54 @@ _checks: dict[str, StyleCheck] = {}
 _checks_lock = threading.Lock()
 
 
+def _save(check: StyleCheck) -> None:
+    """Keep the check in the database. A failure is logged, not raised: the check in memory
+    still works, it just won't outlast a restart."""
+    from batchstyle import analysis_store
+
+    try:
+        a = check.analysis
+        with a.lock:
+            blob = analysis_store.dumps(a)
+        if state.drafts is not None:
+            state.drafts.save_style_check(check.draft_id, markdown=check.markdown,
+                                          applied=check.applied, analysis=blob)
+    except Exception:                                            # noqa: BLE001
+        logger.exception("Couldn't keep the style check for draft %s", check.draft_id)
+
+
+def _restore(draft_id: str) -> StyleCheck | None:
+    """The kept check, from the database, or None. One that no longer loads against this
+    version of the checker is deleted."""
+    from batchstyle import analysis_store, jobs
+
+    if state.drafts is None:
+        return None
+    _configure()
+    kept = state.drafts.load_style_check(draft_id)
+    if kept is None:
+        return None
+    markdown, applied, blob = kept
+    analysis = analysis_store.loads(blob)
+    if analysis is None:
+        state.drafts.delete_style_check(draft_id)
+        return None
+    # Passes a restart cut off will never report: say so rather than wait for them
+    jobs.settle_interrupted(analysis)
+    with analysis.lock:
+        if analysis.rewriting.get("state") == "running" and not jobs.running(analysis.id):
+            analysis.rewriting = dict(analysis.rewriting, state="failed", phase="",
+                                      error="interrupted")
+    check = StyleCheck(draft_id=draft_id, markdown=markdown, analysis=analysis, applied=applied)
+    with _checks_lock:
+        return _checks.setdefault(draft_id, check)
+
+
 def _get(draft_id: str) -> StyleCheck:
     with _checks_lock:
         check = _checks.get(draft_id)
+    if check is None:
+        check = _restore(draft_id)
     if check is None:
         raise StyleError(404, "No style check for this draft. Run one first.")
     return check
@@ -169,22 +222,61 @@ def plans() -> dict:
 
 # -- running a check -----------------------------------------------------------------------
 
-def start(draft_id: str, body: str, plan: str | None = None, use_model: bool = True) -> StyleCheck:
+def _resumable(check: StyleCheck, body: str, plan: str | None, use_model: bool) -> bool:
+    """Whether a new check of `body` would only repeat this one: same Markdown, not yet
+    applied, run the same way, and finished without a pass failing or being cut off."""
+    a = check.analysis
+    with a.lock:
+        plan_id = getattr(a.plan, "id", a.plan)
+        return (
+            check.markdown == body
+            and not check.applied
+            and a.reading.get("state") != "failed"
+            and not a.pass_errors
+            and bool(a.model_used) == use_model
+            and (not plan or plan == plan_id)
+        )
+
+
+def start(draft_id: str, body: str, plan: str | None = None, use_model: bool = True,
+          fresh: bool = False) -> StyleCheck:
     """Read the draft. Returns once the mechanical fixes are made; the reading passes go on in
-    the background."""
+    the background. If the draft hasn't changed since its last check, that check is returned
+    instead, with the writer's decisions on it, unless `fresh`."""
     _configure()
     from batchstyle import jobs, llm, markdown
+
+    if not fresh:
+        try:
+            last = _get(draft_id)
+        except StyleError:
+            last = None
+        if last is not None and _resumable(last, body, plan, use_model):
+            return last
 
     text = markdown.from_markdown(body).text
     if not text.strip():
         raise StyleError(400, "The draft is empty.")
+    holder: dict[str, StyleCheck] = {}
+
+    def read_done(done) -> None:
+        # The passes can't hand in before `begin` returns, but look the check up if they do
+        check = holder.get("check")
+        if check is None:
+            with _checks_lock:
+                check = _checks.get(draft_id)
+        if check is not None and check.analysis is done:
+            _save(check)
+
     try:
-        analysis = jobs.begin(text, use_model=use_model, plan=plan or None)
+        analysis = jobs.begin(text, use_model=use_model, plan=plan or None, on_done=read_done)
     except llm.LLMUnavailable as exc:
         raise StyleError(400, str(exc)) from exc
     check = StyleCheck(draft_id=draft_id, markdown=body, analysis=analysis)
+    holder["check"] = check
     with _checks_lock:
         _checks[draft_id] = check
+    _save(check)
     return check
 
 
@@ -236,6 +328,7 @@ def decide(draft_id: str, flag_id: str, action: str, text: str | None = None,
             session.decide(check.analysis, flag_id, action, text=text, complaint=complaint)
         except session.Refused as refused:
             raise StyleError(refused.status, refused.message) from refused
+    _save(check)
     return check
 
 
@@ -249,6 +342,7 @@ def revert_fix(draft_id: str, fix_id: str, reverted: bool) -> StyleCheck:
             session.revert_fix(check.analysis, fix_id, reverted)
         except session.Refused as refused:
             raise StyleError(refused.status, refused.message) from refused
+    _save(check)
     return check
 
 
@@ -264,7 +358,8 @@ def rewrite_sections(draft_id: str) -> StyleCheck:
         if why_not:
             status = 409 if ("still out" in why_not or "already" in why_not) else 400
             raise StyleError(status, why_not)
-        jobs.begin_rewrite(check.analysis)
+        jobs.begin_rewrite(check.analysis, on_done=lambda _a: _save(check))
+    _save(check)
     return check
 
 
@@ -296,3 +391,15 @@ def revision(draft_id: str, current_body: str) -> tuple[str, list[dict]]:
 def mark_applied(draft_id: str) -> None:
     check = _get(draft_id)
     check.applied = True
+    _save(check)
+
+
+# -- how each rule fares -------------------------------------------------------------------
+
+def rule_stats() -> dict:
+    """From the checker's dismissal record in Composer's style/ folder: per rule, flags shown,
+    approved, edited, and dismissed, over all time and the last 30 days."""
+    _configure()
+    from batchstyle import memory
+
+    return {"rules": memory.stats(), "threshold": memory.THRESHOLD}

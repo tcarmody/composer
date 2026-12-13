@@ -85,9 +85,23 @@ that changed. Applying is refused if the draft has changed since the check.
 It uses the Anthropic key from Settings; a Gemini key there offers the Gemini
 models as well. `STYLE_PLAN` sets the default models (see `.env.example`).
 
+Each draft's check is kept with the draft (`style_checks`, local only, deleted with the
+draft), saved after every decision and when the reading passes finish, so a restart or deploy
+doesn't lose your decisions. Opening Style on a draft that hasn't changed since its last check
+picks that check up where you left it; **Check again** starts over. A kept check of a draft
+edited since is shown as out of date and can't be applied. If a restart caught the reading
+passes mid-read, the check says they were interrupted.
+
+**Settings → Style** shows, for each rule, how often its flags were shown, approved, edited,
+and dismissed, and the share accepted, over all time or the last 30 days, from the checker's
+dismissal record in the `style/` folder beside the database. A rule you keep dismissing is a
+question about the guide, not the copy.
+
 ```
 GET    /style/plans                         model choices, the default, the guide in use
-POST   /drafts/{id}/style                   start a check (SSE: started, progress, done)
+GET    /style/rules/stats                   per rule: shown, approved, edited, dismissed
+POST   /drafts/{id}/style                   start a check, or resume an unchanged draft's last
+                                            one unless `fresh` (SSE: started, progress, done)
 GET    /drafts/{id}/style                   the check as it stands
 POST   /drafts/{id}/style/flags/{flag_id}   approve | dismiss | settle | edit | reopen | regenerate
 POST   /drafts/{id}/style/fixes/{fix_id}    undo a mechanical fix, or put it back
