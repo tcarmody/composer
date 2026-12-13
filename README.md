@@ -107,6 +107,13 @@ and runs the backend tests; then commit `vendor/style` and `uv.lock` together.
 `tests/test_embedding_contract.py` covers everything Composer imports from it, so a release
 that would break Composer fails there first.
 
+## Summaries
+
+**Summarize** on an item (`POST /items/{id}/summarize`) writes the same kind of summary DataPoints
+does: the prompts, the request, and the parser are `dpcommon.summarize`, so edit the prompts in
+datapoints-common and bump dpcommon here. Composer makes one request on the standard model, with
+no critic pass or cache, and refuses a reply that isn't the JSON it asked for.
+
 ## Draft history
 
 Every change to a draft's body keeps the version it replaced in `draft_revisions`, labeled with

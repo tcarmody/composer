@@ -235,21 +235,47 @@ SUMMARY_JSON = json.dumps({
 })
 
 
-async def test_summarizer_short_article_uses_fast_model(fake_llm):
+async def test_summarizer_uses_the_shared_prompts_on_the_standard_model(fake_llm):
+    from dpcommon.summarize import INSTRUCTION_PROMPT, SYSTEM_PROMPT
+
     fake_llm.texts = [SUMMARY_JSON]
     result = await summarizer.summarize_article(content="word " * 300, title="T", url="https://x.test")
-    assert result.model_used == "claude-haiku-5-5"
-    assert result.key_points == ["a", "b", "c"]
-    call = fake_llm.calls[0]
-    assert call["model"] == "claude-haiku-5-5"
-    assert [b["cache_control"] for b in call["system"]] == [{"type": "ephemeral"}] * 2
-    assert call["user_prompt"].startswith("Original title: T\nURL: https://x.test\nArticle:")
-
-
-async def test_summarizer_long_article_uses_standard_model(fake_llm):
-    fake_llm.texts = [SUMMARY_JSON]
-    result = await summarizer.summarize_article(content="word " * 2500)
     assert result.model_used == "claude-sonnet-5-5"
+    assert result.key_points == ["a", "b", "c"]
+    assert result.content_type == "analysis"
+    call = fake_llm.calls[0]
+    assert call["model"] == "claude-sonnet-5-5"
+    assert call["timeout"] == summarizer.TIMEOUT
+    assert [b["text"] for b in call["system"]] == [SYSTEM_PROMPT, INSTRUCTION_PROMPT]
+    assert [b["cache_control"] for b in call["system"]] == [{"type": "ephemeral"}] * 2
+    assert call["user_prompt"].startswith("Original title: T\nURL: https://x.test\n\nArticle:")
+    # The voice Composer used before it shared DataPoints' prompts
+    assert "technology columnist" not in SYSTEM_PROMPT
+
+
+async def test_summarizer_long_and_technical_articles_also_use_standard(fake_llm):
+    fake_llm.texts = [SUMMARY_JSON, SUMMARY_JSON]
+    await summarizer.summarize_article(content="word " * 2500)
+    await summarizer.summarize_article(content="algorithm neural quantum protocol " * 100)
+    assert [c["model"] for c in fake_llm.calls] == ["claude-sonnet-5-5"] * 2
+
+
+async def test_summarizer_refuses_a_reply_that_is_not_json(fake_llm):
+    fake_llm.texts = ["Here is a summary. It is prose."]
+    with pytest.raises(summarizer.SummarizeError, match="JSON"):
+        await summarizer.summarize_article(content="word " * 300)
+
+
+async def test_summarizer_refuses_json_without_a_summary(fake_llm):
+    fake_llm.texts = [json.dumps({"headline": "H", "summary": "", "key_points": []})]
+    with pytest.raises(summarizer.SummarizeError, match="missing headline or summary"):
+        await summarizer.summarize_article(content="word " * 300)
+
+
+async def test_summarizer_refuses_short_content(fake_llm):
+    with pytest.raises(summarizer.SummarizeError, match="too short"):
+        await summarizer.summarize_article(content="word " * 10)
+    assert fake_llm.calls == []
 
 
 async def test_summarizer_api_error(fake_llm):
@@ -308,10 +334,11 @@ async def test_factcheck_requests_on_the_wire(monkeypatch):
 
 
 async def test_summarizer_request_on_the_wire(monkeypatch):
-    sent = _wired_provider(monkeypatch, [_api_message(SUMMARY_JSON, "claude-haiku-5-5")])
+    sent = _wired_provider(monkeypatch, [_api_message(SUMMARY_JSON, "claude-sonnet-5-5")])
     await summarizer.summarize_article(content="word " * 300)
     (body,) = sent
-    assert body["model"] == "claude-haiku-5-5"
+    assert body["model"] == "claude-sonnet-5-5"
+    assert body["max_tokens"] == 2048
     assert len(body["system"]) == 2
     assert all(b["cache_control"] == {"type": "ephemeral"} for b in body["system"])
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from dpcommon.llm import LLMResponse, StreamEnd
+from dpcommon.llm import AnthropicProvider, LLMResponse, StreamEnd
 from fastapi.testclient import TestClient
 
 from backend.config import config, state
@@ -57,10 +57,12 @@ def client(db, monkeypatch):
         yield test_client
 
 
-class FakeProvider:
+class FakeProvider(AnthropicProvider):
     """
     Stands in for dpcommon's AnthropicProvider: records every call and replays
     queued responses. `messages` are SDK-like objects (stop_reason, content).
+    A subclass, so dpcommon code that checks for Anthropic (the shared
+    summarizer) takes the Anthropic path; it never builds an SDK client.
     """
 
     def __init__(self):
