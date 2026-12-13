@@ -333,7 +333,14 @@ export interface Readiness {
         unchecked: string[]
       }
   style: {
-    status: 'no_publication' | 'not_applicable' | 'no_profile' | 'never' | 'stale' | 'current'
+    status:
+      | 'no_publication'
+      | 'not_applicable'
+      | 'no_profile'
+      | 'no_guide'
+      | 'never'
+      | 'stale'
+      | 'current'
     open: number
     running?: boolean
     reason: string

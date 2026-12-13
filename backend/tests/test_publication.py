@@ -18,19 +18,38 @@ from .test_readiness import readiness
 from .test_style import DRAFT, check, fresh_checks, model  # noqa: F401  (fixtures)
 
 
-@pytest.fixture
-def data_points(tmp_path, monkeypatch):
-    """A Data Points profile, as the checker will have once its guide is written: The Batch's
-    rules without the percent rule."""
+def _profiles_with_dp_guide(tmp_path, monkeypatch, guide_path):
+    """The checker's own profiles, with the Data Points guide looked for at `guide_path`
+    rather than in ~/Documents, so a test doesn't depend on whose machine it runs on."""
     from batchstyle import profiles
 
     folder = tmp_path / "profiles"
-    folder.mkdir()
-    shutil.copy(os.path.join(profiles.PROFILES_DIR, "the-batch.yaml"), folder)
-    (folder / "data-points.yaml").write_text(
-        "name: Data Points\ninherits: the-batch\nrules:\n  disable: [percent-symbol]\n")
+    shutil.copytree(os.path.join(profiles.ROOT, "profiles"), folder)
+    dp = folder / "data-points.yaml"
+    dp.write_text(dp.read_text().replace(
+        "~/Documents/DL.AI Data Points Style Guide.md", str(guide_path)))
     monkeypatch.setattr(profiles, "PROFILES_DIR", str(folder))
     profiles.reset()
+
+
+@pytest.fixture
+def data_points(tmp_path, monkeypatch):
+    """Data Points with its guide on this machine."""
+    from batchstyle import profiles
+
+    guide = tmp_path / "Data Points Style Guide.md"
+    guide.write_text("PERCENT\n\nUse the symbol: 95%.\n")
+    _profiles_with_dp_guide(tmp_path, monkeypatch, guide)
+    yield
+    profiles.reset()
+
+
+@pytest.fixture(autouse=True)
+def no_dp_guide(tmp_path, monkeypatch):
+    """Unless a test asks for `data_points`, its guide isn't on this machine."""
+    from batchstyle import profiles
+
+    _profiles_with_dp_guide(tmp_path / "unguided", monkeypatch, "/nowhere/Data Points.md")
     yield
     profiles.reset()
 
@@ -95,10 +114,17 @@ def test_a_draft_without_a_publication_isnt_style_checked(client):
 
 
 def test_a_publication_without_a_guide_yet_is_refused_not_checked_as_the_batch(client):
+    draft = new_draft(client, publication="andrews-letter")
+    r = client.post(f"/drafts/{draft['id']}/style", json={"use_model": False})
+    assert r.status_code == 400
+    assert "can't check Andrew's letter yet" in r.json()["detail"]
+
+
+def test_a_publication_whose_guide_isnt_here_is_refused(client):
     draft = new_draft(client, publication="data-points")
     r = client.post(f"/drafts/{draft['id']}/style", json={"use_model": False})
     assert r.status_code == 400
-    assert "can't check Data Points yet" in r.json()["detail"]
+    assert "Data Points style guide isn't on this machine" in r.json()["detail"]
 
 
 def test_a_draft_is_checked_against_its_own_publication(client, data_points):
@@ -122,7 +148,13 @@ def test_the_plans_list_the_publications_and_which_can_be_checked(client):
     pubs = {p["id"]: p for p in client.get("/style/plans").json()["publications"]}
     assert list(pubs) == ["the-batch", "data-points", "andrews-letter", "other"]
     assert pubs["the-batch"]["checkable"] is True
-    assert pubs["data-points"]["checkable"] is False and pubs["other"]["checkable"] is False
+    assert pubs["data-points"]["checkable"] is False      # its guide isn't here
+    assert pubs["andrews-letter"]["checkable"] is False and pubs["other"]["checkable"] is False
+
+
+def test_a_publication_with_its_guide_here_can_be_checked(client, data_points):
+    pubs = {p["id"]: p for p in client.get("/style/plans").json()["publications"]}
+    assert pubs["data-points"]["checkable"] is True
 
 
 def test_rule_stats_are_per_publication(client, model, data_points):
@@ -147,8 +179,10 @@ def test_ready_reports_style_by_publication(client, model):
     assert readiness(client, new_draft(client)["id"])["style"]["status"] == "no_publication"
     assert readiness(client, new_draft(client, publication="other")["id"])["style"]["status"] \
         == "not_applicable"
-    assert readiness(client, new_draft(client, publication="data-points")["id"])["style"][
+    assert readiness(client, new_draft(client, publication="andrews-letter")["id"])["style"][
         "status"] == "no_profile"
+    assert readiness(client, new_draft(client, publication="data-points")["id"])["style"][
+        "status"] == "no_guide"
 
     draft = new_draft(client, publication="the-batch")
     r = readiness(client, draft["id"])
