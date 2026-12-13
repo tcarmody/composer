@@ -33,6 +33,7 @@ struct ToolsAction {
     let runAssist: (DraftAssistAction) -> Void
     let runFactCheck: (FactCheckScope) -> Void
     let runStyleCheck: () -> Void
+    let showHistory: () -> Void
     let hasSelection: Bool
 }
 

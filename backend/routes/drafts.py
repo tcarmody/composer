@@ -19,6 +19,9 @@ from ..schemas import (
     DraftListResponse,
     DraftPatchRequest,
     DraftResponse,
+    DraftRevisionListResponse,
+    DraftRevisionResponse,
+    DraftRevisionSummary,
     DraftSourceListResponse,
     DraftSourceResponse,
 )
@@ -81,6 +84,7 @@ async def patch_draft(
         title=payload.title,
         body=payload.body,
         status=payload.status,
+        origin=payload.origin,
     )
     if not updated:
         raise HTTPException(status_code=404, detail="Draft not found")
@@ -114,6 +118,47 @@ async def append_draft(
         raise HTTPException(status_code=404, detail="Draft not found")
     asyncio.create_task(index_draft(updated))
     return DraftResponse.from_draft(updated)
+
+
+@router.get("/{draft_id}/revisions", response_model=DraftRevisionListResponse)
+async def list_draft_revisions(
+    draft_id: str,
+    drafts: DraftsRepository = Depends(get_drafts_repo),
+) -> DraftRevisionListResponse:
+    """The draft's earlier versions, newest first: when, what made the change, and how
+    long the version was."""
+    if drafts.get(draft_id) is None:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    return DraftRevisionListResponse(
+        revisions=[DraftRevisionSummary.from_revision(r) for r in drafts.list_revisions(draft_id)]
+    )
+
+
+@router.get("/{draft_id}/revisions/{revision_id}", response_model=DraftRevisionResponse)
+async def get_draft_revision(
+    draft_id: str,
+    revision_id: int,
+    drafts: DraftsRepository = Depends(get_drafts_repo),
+) -> DraftRevisionResponse:
+    revision = drafts.get_revision(draft_id, revision_id)
+    if revision is None:
+        raise HTTPException(status_code=404, detail="Revision not found")
+    return DraftRevisionResponse.from_revision(revision)
+
+
+@router.post("/{draft_id}/revisions/{revision_id}/restore", response_model=DraftResponse)
+async def restore_draft_revision(
+    draft_id: str,
+    revision_id: int,
+    drafts: DraftsRepository = Depends(get_drafts_repo),
+) -> DraftResponse:
+    """Put an earlier version back. The version it replaces becomes a revision itself, so
+    the restore can be undone the same way."""
+    restored = drafts.restore(draft_id, revision_id)
+    if restored is None:
+        raise HTTPException(status_code=404, detail="Revision not found")
+    asyncio.create_task(index_draft(restored))
+    return DraftResponse.from_draft(restored)
 
 
 @router.get("/{draft_id}/sources", response_model=DraftSourceListResponse)

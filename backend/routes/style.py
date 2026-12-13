@@ -160,7 +160,7 @@ async def apply_style_check(
         new_body, left = style.revision(draft_id, body)
     except style.StyleError as e:
         raise _refuse(e) from e
-    updated = drafts.update(draft_id, body=new_body)
+    updated = drafts.update(draft_id, body=new_body, origin="style")
     if not updated:
         raise HTTPException(status_code=404, detail="Draft not found")
     style.mark_applied(draft_id)

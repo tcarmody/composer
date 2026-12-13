@@ -83,6 +83,8 @@ final class DraftsModel: ObservableObject {
     @Published var proofChecked = false
     var proofIgnored: Set<String> = []
     @Published var pendingDelete: Draft?
+    /// The draft whose History sheet is open
+    @Published var historyDraftId: String?
 
     let api: APIClient
     private var autosaveTask: Task<Void, Never>?
@@ -195,6 +197,27 @@ final class DraftsModel: ObservableObject {
         Task { [weak self] in await self?.saveNow() }
     }
 
+    // MARK: - History
+
+    func showHistory() {
+        guard case .editing(let draft, _, _) = editorState else { return }
+        historyDraftId = draft.id
+    }
+
+    /// The editor's text as it stands, saved or not: what a restore would replace.
+    var currentMarkdown: String {
+        MarkdownConverter.markdown(from: editorAttributed)
+    }
+
+    /// Put an earlier version back. Unsaved edits are saved first, so the version the
+    /// restore replaces, kept as a revision, is the one on screen.
+    func restore(_ revision: DraftRevisionSummary) async throws {
+        guard case .editing(let draft, _, _) = editorState else { return }
+        if isDirty { await saveNow() }
+        let restored = try await api.restoreDraftRevision(draftId: draft.id, revisionId: revision.id)
+        loadIntoEditor(restored)
+    }
+
     /// Show a draft the backend has just changed (a style check applied, say), as `select`
     /// loads one: the editor holds exactly the saved body, and nothing is left to save.
     func loadIntoEditor(_ draft: Draft) {
@@ -238,7 +261,15 @@ final class DraftsModel: ObservableObject {
         editorState = .editing(draft, attributed, original)
     }
 
-    func saveNow() async {
+    /// Save a change the writer accepted from a tool (an Assist suggestion, a fact-check
+    /// correction) at once, labeled with its origin, so the version it replaced is kept as a
+    /// revision of its own in the draft's history rather than folded into the autosaves.
+    func saveChange(origin: DraftChangeOrigin) {
+        autosaveTask?.cancel()
+        Task { [weak self] in await self?.saveNow(origin: origin) }
+    }
+
+    func saveNow(origin: DraftChangeOrigin = .edit) async {
         guard case .editing(let draft, _, _) = editorState else { return }
         let markdown = MarkdownConverter.markdown(from: editorAttributed)
         let title = titleDraft.isEmpty ? nil : titleDraft
@@ -247,7 +278,8 @@ final class DraftsModel: ObservableObject {
                 id: draft.id,
                 title: .some(title),
                 body: markdown,
-                status: statusDraft
+                status: statusDraft,
+                origin: origin
             )
             self.editorState = .editing(updated, self.editorAttributed, markdown)
             self.isDirty = false

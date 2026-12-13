@@ -481,7 +481,10 @@ DELETE /collections/{id}/members/{member_id}
 GET    /drafts
 POST   /drafts
 GET    /drafts/{id}
-PATCH  /drafts/{id}
+PATCH  /drafts/{id}               body change labeled by origin: edit | assist | factcheck
+GET    /drafts/{id}/revisions     earlier versions, newest first
+GET    /drafts/{id}/revisions/{rev}
+POST   /drafts/{id}/revisions/{rev}/restore
 POST   /drafts/{id}/export       body: { format: 'markdown' | 'html' }
 POST   /drafts/from-collection   create a draft scaffolded from a collection
 
@@ -552,7 +555,7 @@ These are decisions worth deferring until you've built enough to have intuition.
 5. **Sync across machines?** For now, run it on one machine you reach over the network. If local-first multi-device sync becomes a real need, look at something like Automerge — but don't pre-build it.
 6. **Full-text search engine?** Start with SQLite FTS5. Add Tantivy (matching DataPoints) only if it becomes slow.
 7. **Scheduled / recurring drafts?** (e.g. weekly newsletter template that auto-populates from the past week's collection) Interesting but not MVP.
-8. **Version history for drafts?** Probably yes, eventually — writers want this. Can be done cheaply with append-only `draft_revisions` table. Defer past Phase 4.
+8. **Version history for drafts?** Done: the append-only `draft_revisions` table, a History sheet on the Mac and a History panel on the web. See the README's "Draft history."
 
 ---
 

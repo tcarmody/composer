@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Iterator
 
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 
 class Database:
@@ -166,6 +166,23 @@ class Database:
                     ON draft_sources(draft_id, added_at DESC);
                 CREATE INDEX IF NOT EXISTS idx_draft_sources_item
                     ON draft_sources(item_id);
+
+                -- A draft's earlier versions: each row is the title and body as they stood
+                -- just before a change, and `origin` says what made the change. Local only:
+                -- never queued for sync. Version 8.
+                CREATE TABLE IF NOT EXISTS draft_revisions (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    draft_id   TEXT NOT NULL REFERENCES drafts(id) ON DELETE CASCADE,
+                    title      TEXT,
+                    body       TEXT NOT NULL,
+                    origin     TEXT NOT NULL
+                               CHECK (origin IN ('edit', 'style', 'factcheck', 'assist',
+                                                 'append', 'restore', 'sync')),
+                    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_draft_revisions_draft
+                    ON draft_revisions(draft_id, id DESC);
 
                 CREATE TABLE IF NOT EXISTS chunks (
                     id           TEXT PRIMARY KEY,
