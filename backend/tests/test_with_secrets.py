@@ -42,8 +42,12 @@ def test_merge_keeps_existing_values_and_skips_cloud_settings():
         "DB_PATH": "/data/composer.db",
         "RAILWAY_ENVIRONMENT": "development",
         "EXA_API_KEY": "",
+        "AUTH_API_KEY": "cloud-auth",
+        "COMPOSER_INGEST_KEY": "cloud-ingest",
     }
     merged, taken = ws.merge(env, railway)
+    assert "AUTH_API_KEY" not in merged  # would lock out the Mac app
+    assert "COMPOSER_INGEST_KEY" not in merged  # would lock out DataPoints' ingest
     assert merged["ANTHROPIC_API_KEY"] == "from-shell"
     assert merged["GOOGLE_OAUTH_CLIENT_ID"] == "cid"
     assert merged["GOOGLE_OAUTH_CLIENT_SECRET"] == "secret"
