@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   applyStyleCheck,
   decideStyleFlag,
@@ -16,6 +16,16 @@ import {
   type StylePlans,
   type StyleReading,
 } from '../lib/api'
+import {
+  ignoredWords,
+  ignoreWord,
+  loadSpeller,
+  PROOF_KIND_LABELS,
+  proofKey,
+  proofread,
+  type ProofIssue,
+  type Speller,
+} from '../lib/proofread'
 import { useReadOnly } from '../lib/readOnly'
 import { cn } from '../lib/utils'
 
@@ -38,6 +48,8 @@ interface Props {
   currentBody: string
   onClose: () => void
   onLocate: (offset: number, length: number) => void
+  /** Replace [start, end) of the editor's text, if it still reads `expected` there */
+  onReplace: (start: number, end: number, text: string, expected: string) => void
   onApplied: (draft: Draft) => void
   onRecheck: (plan: string) => void
 }
@@ -50,6 +62,7 @@ export function StylePanel({
   currentBody,
   onClose,
   onLocate,
+  onReplace,
   onApplied,
   onRecheck,
 }: Props) {
@@ -285,6 +298,8 @@ export function StylePanel({
             </Banner>
           ))}
 
+        <ProofBlock body={currentBody} readOnly={readOnly} onLocate={onLocate} onReplace={onReplace} />
+
         {phase === 'starting' && !check && (
           <div className="text-xs text-muted-foreground p-3">Reading the draft…</div>
         )}
@@ -459,6 +474,139 @@ function RewriteBlock({
         title="Rewrite each section, read the article whole, and rewrite again the sections out of accord with the rest"
       >
         {rw.state === 'idle' ? 'Rewrite the sections' : 'Rewrite them again'}
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Spelling and grammar: Composer's own checks for the marks a bad splice leaves, run on the
+ * editor's text as it stands (see lib/proofread). Fixing one edits the draft, which, like any
+ * edit, puts the style check out of date.
+ */
+function ProofBlock({
+  body,
+  readOnly,
+  onLocate,
+  onReplace,
+}: {
+  body: string
+  readOnly: boolean
+  onLocate: (offset: number, length: number) => void
+  onReplace: (start: number, end: number, text: string, expected: string) => void
+}) {
+  const [ignored, setIgnored] = useState<Set<string>>(() => new Set())
+  const [words, setWords] = useState<Set<string>>(ignoredWords)
+  const [dict, setDict] = useState<Speller | null>(null)
+  const [dictError, setDictError] = useState(false)
+  useEffect(() => {
+    let live = true
+    loadSpeller().then(
+      (d) => live && setDict(d),
+      () => live && setDictError(true)
+    )
+    return () => {
+      live = false
+    }
+  }, [])
+  // Spelling suggestions take a moment on a long draft, so wait for typing to pause.
+  const [settled, setSettled] = useState(body)
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(body), 400)
+    return () => clearTimeout(t)
+  }, [body])
+  const issues = useMemo(
+    () => proofread(settled, dict, words).filter((i) => !ignored.has(proofKey(i))),
+    [settled, dict, words, ignored]
+  )
+  // A spelling is ignored everywhere, in every draft; anything else only here.
+  const ignore = (issue: ProofIssue) => {
+    if (issue.kind === 'spelling') {
+      ignoreWord(issue.found)
+      setWords(ignoredWords())
+    } else {
+      setIgnored((prev) => new Set(prev).add(proofKey(issue)))
+    }
+  }
+
+  return (
+    <details open className="text-sm">
+      <summary className="font-medium cursor-pointer py-1">
+        Spelling and grammar ({issues.length})
+      </summary>
+      <div className="space-y-1 pt-1">
+        <div className="text-xs text-muted-foreground">
+          {dictError
+            ? "Typos, doubled words, stray spaces and doubled punctuation. The dictionary didn't load, so spelling isn't checked."
+            : dict
+              ? 'Typos, doubled words, stray spaces and doubled punctuation.'
+              : 'Doubled words, stray spaces and doubled punctuation. Loading the dictionary…'}
+        </div>
+        {issues.length === 0 && <div className="text-xs text-muted-foreground">Nothing found.</div>}
+        {issues.map((issue) => (
+          <ProofRow
+            key={`${issue.kind}:${issue.start}:${issue.end}`}
+            issue={issue}
+            context={contextOf(settled, issue)}
+            readOnly={readOnly}
+            onShow={() => onLocate(issue.start, issue.end - issue.start)}
+            onFix={() => onReplace(issue.start, issue.end, issue.suggestion ?? '', issue.found)}
+            onIgnore={() => ignore(issue)}
+          />
+        ))}
+      </div>
+    </details>
+  )
+}
+
+/** A few words either side of an issue, so a lone comma or space can be read in place. */
+function contextOf(body: string, issue: ProofIssue): [string, string] {
+  const line = (s: string) => s.split('\n')
+  const before = line(body.slice(Math.max(0, issue.start - 24), issue.start)).pop() ?? ''
+  const after = line(body.slice(issue.end, issue.end + 24))[0] ?? ''
+  const trimBefore = before.length >= 24 ? '…' + before.replace(/^\S*\s/, '') : before
+  const trimAfter = after.length >= 24 ? after.replace(/\s\S*$/, '') + '…' : after
+  return [trimBefore, trimAfter]
+}
+
+/** Spaces made visible, so "two spaces" reads as something. */
+const visible = (s: string) => s.replace(/ /g, '\u2423')
+
+function ProofRow({
+  issue,
+  context,
+  readOnly,
+  onShow,
+  onFix,
+  onIgnore,
+}: {
+  issue: ProofIssue
+  context: [string, string]
+  readOnly: boolean
+  onShow: () => void
+  onFix: () => void
+  onIgnore: () => void
+}) {
+  return (
+    <div className="flex items-start gap-2 text-xs">
+      <button onClick={onShow} className="flex-1 text-left hover:underline" title="Find in the draft">
+        <span className="text-muted-foreground">{context[0]}</span>
+        <span className="line-through text-red-700 whitespace-pre-wrap">{visible(issue.found)}</span>
+        {issue.suggestion !== null && (
+          <span className="text-green-700 whitespace-pre-wrap">{visible(issue.suggestion)}</span>
+        )}
+        <span className="text-muted-foreground">{context[1]}</span>
+        <div className="text-muted-foreground">
+          {PROOF_KIND_LABELS[issue.kind]}. {issue.message}
+        </div>
+      </button>
+      {!readOnly && issue.suggestion !== null && (
+        <button onClick={onFix} className="border px-2 py-0.5 rounded-md hover:bg-muted shrink-0">
+          Fix
+        </button>
+      )}
+      <button onClick={onIgnore} className="border px-2 py-0.5 rounded-md hover:bg-muted shrink-0">
+        Ignore
       </button>
     </div>
   )
