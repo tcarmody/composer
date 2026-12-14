@@ -5,7 +5,12 @@ import Foundation
 /// (datapoints-common docs/UI-LANGUAGE.md, principle 6). DataPoints keeps
 /// the same table.
 enum FeatureSymbol {
-    static let summarize = "text.line.3.summary"
+    /// `text.line.3.summary` arrived with macOS 26; earlier systems would
+    /// draw nothing for it, so they get the nearest older symbol.
+    static let summarize: String = {
+        if #available(macOS 26, *) { return "text.line.3.summary" }
+        return "list.bullet.rectangle"
+    }()
     static let factCheck = "checkmark.seal"
     static let ask = "bubble.left.and.text.bubble.right"
     static let related = "link"
