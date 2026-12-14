@@ -268,6 +268,14 @@ class DraftSourceResponse(BaseModel):
         )
 
 
+class DraftSourceAddRequest(BaseModel):
+    """A cited quote dropped onto a draft: the article it cites, by URL, and the
+    quoted text. The source is recorded when the library has that article."""
+
+    url: str
+    excerpt: str | None = None
+
+
 class DraftSourceListResponse(BaseModel):
     sources: list[DraftSourceResponse]
 

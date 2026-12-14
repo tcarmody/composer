@@ -102,6 +102,9 @@ struct MainView: View {
                         AskView(api: app.api)
                     }
                 }
+                // The section names the window; an open draft replaces it with
+                // its own name and status (DraftEditorView).
+                .navigationTitle(app.selectedTab.rawValue)
                 .toolbar {
                     ToolbarItem(placement: .navigation) {
                         Button {
@@ -144,6 +147,7 @@ struct MainView: View {
 
             if panelVisible {
                 DraftSidePanelView(model: app.draftsModel)
+                    .background(SplitShareAnchor(request: app.splitRequest).accessibilityHidden(true))
                     .frame(maxHeight: .infinity)
                     .frame(minWidth: PaneMinimum.draftPanel, idealWidth: 420, maxWidth: 800)
             }
