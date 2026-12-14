@@ -36,6 +36,7 @@ struct DraftWindowView: View {
                 DraftEditorView(model: model)
             }
         }
+        .background(WindowFrameAnchor(request: app.tileRequest, draftID: draftID).accessibilityHidden(true))
         .navigationTitle(title)
         .task(id: draftID) { await open() }
         .onChange(of: app.backendReady) { _, ready in

@@ -127,6 +127,7 @@ struct MainView: View {
 
             if panelVisible {
                 DraftSidePanelView(model: app.draftsModel)
+                    .background(SplitShareAnchor(request: app.splitRequest).accessibilityHidden(true))
                     .frame(maxHeight: .infinity)
                     .frame(minWidth: 320, idealWidth: 420, maxWidth: 800)
             }
