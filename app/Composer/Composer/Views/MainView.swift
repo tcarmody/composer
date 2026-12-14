@@ -4,8 +4,6 @@ import DPUI
 struct MainView: View {
     @EnvironmentObject private var app: AppState
     @Environment(\.colorScheme) private var scheme
-    @AppStorage("draftPanelWidth") private var draftPanelWidth: Double = 420
-    @AppStorage("modeSidebarWidth") private var sidebarWidth: Double = 210
 
     private var panelVisible: Bool {
         app.isDraftPanelVisible && app.selectedTab != .drafts
@@ -70,14 +68,7 @@ struct MainView: View {
             if app.isModeSidebarVisible {
                 ModeSidebar()
                     .frame(maxHeight: .infinity)
-                    .frame(minWidth: 180, idealWidth: sidebarWidth, maxWidth: 300)
-                    .background(
-                        GeometryReader { geo in
-                            Color.clear.onChange(of: geo.size.width) { _, newValue in
-                                if newValue > 0 { sidebarWidth = newValue }
-                            }
-                        }
-                    )
+                    .frame(minWidth: 180, idealWidth: 210, maxWidth: 300)
             }
             NavigationStack {
                 Group {
@@ -127,18 +118,17 @@ struct MainView: View {
                 }
             }
             .frame(minWidth: 480)
+            // Remembers the sidebar and draft panel widths you drag to, for
+            // each combination of the two being shown. This replaced feeding
+            // measured widths back into `idealWidth` through @AppStorage,
+            // which re-rendered the window on every pixel of a drag and made
+            // the dividers stutter.
+            .rememberSplitLayout("Composer.main.sidebar-\(app.isModeSidebarVisible).panel-\(panelVisible)")
 
             if panelVisible {
                 DraftSidePanelView(model: app.draftsModel)
                     .frame(maxHeight: .infinity)
-                    .frame(minWidth: 320, idealWidth: draftPanelWidth, maxWidth: 800)
-                    .background(
-                        GeometryReader { geo in
-                            Color.clear.onChange(of: geo.size.width) { _, newValue in
-                                if newValue > 0 { draftPanelWidth = newValue }
-                            }
-                        }
-                    )
+                    .frame(minWidth: 320, idealWidth: 420, maxWidth: 800)
             }
         }
         // HSplitView sizes to its content. Tabs whose body is greedy (the

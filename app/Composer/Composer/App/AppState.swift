@@ -7,7 +7,10 @@ import DPUI
 final class AppState: ObservableObject {
     @Published var health: HealthStatus = .unknown
     @Published private(set) var backendReady: Bool = false
-    @Published var selectedTab: NavTab = .library
+    /// The mode on screen, kept across launches.
+    @Published var selectedTab: NavTab = UserDefaults.standard.string(forKey: "selectedTab").flatMap(NavTab.init(rawValue:)) ?? .library {
+        didSet { UserDefaults.standard.set(selectedTab.rawValue, forKey: "selectedTab") }
+    }
     @Published var apiKey: String = KeychainService.shared.apiKey ?? ""
     @Published var pendingDraftSelection: String?
     @Published var pendingItemSelection: String?
