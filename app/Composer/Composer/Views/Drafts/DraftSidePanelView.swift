@@ -4,6 +4,7 @@ import DPUI
 struct DraftSidePanelView: View {
     @ObservedObject var model: DraftsModel
     @EnvironmentObject private var app: AppState
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 0) {
@@ -66,6 +67,16 @@ struct DraftSidePanelView: View {
             .buttonStyle(.borderless)
             .help("New Draft")
             .accessibilityLabel("New Draft")
+
+            Button {
+                if let id = model.selectedId { openWindow(id: DraftWindowView.sceneID, value: id) }
+            } label: {
+                Image(systemName: "macwindow.badge.plus")
+            }
+            .buttonStyle(.borderless)
+            .disabled(model.selectedId == nil)
+            .help("Open Draft in Window (⌥⌘O)")
+            .accessibilityLabel("Open Draft in Window")
 
             Button { app.toggleDraftPanel() } label: {
                 Image(systemName: "sidebar.right")

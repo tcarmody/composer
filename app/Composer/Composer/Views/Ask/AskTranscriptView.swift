@@ -62,7 +62,7 @@ private struct EmptyStateView: View {
     var body: some View {
         ContentUnavailableView(
             "Ask your archive",
-            systemImage: "sparkle.magnifyingglass",
+            systemImage: FeatureSymbol.ask,
             description: Text(
                 "Questions are answered from your articles, notes, and drafts. "
                     + "Every claim is grounded in a cited source."

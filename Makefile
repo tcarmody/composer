@@ -59,8 +59,13 @@ app-run:
 	uv run dpcommon-macapp app --run
 
 # Mac app unit tests (also runnable in Xcode via the Composer scheme)
+# Picks the toolchain the way `make app` does: the Command Line Tools, or an
+# installed Xcode when the CLT lack SwiftUI's macro plugin. An explicit
+# DEVELOPER_DIR still wins.
 app-test:
-	swift test --package-path app/Composer
+	@dir="$$(uv run --quiet python -c 'import os, sys; from dpcommon.macbuild.steps import choose_developer_dir; d, w = choose_developer_dir(dict(os.environ)); w and print(w, file=sys.stderr); print(d or "")')"; \
+	if [ -n "$$dir" ]; then DEVELOPER_DIR="$$dir" swift test --package-path app/Composer; \
+	else swift test --package-path app/Composer; fi
 
 # Typecheck + build frontend
 check:

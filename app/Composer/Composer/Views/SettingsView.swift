@@ -16,7 +16,7 @@ struct SettingsView: View {
                 .tag(SettingsTab.general)
 
             AISettingsPane()
-                .tabItem { Label("AI", systemImage: "sparkles") }
+                .tabItem { Label("AI", systemImage: FeatureSymbol.modelSettings) }
                 .tag(SettingsTab.ai)
 
             AppearanceSettingsPane()

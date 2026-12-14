@@ -183,7 +183,7 @@ struct ItemDetailView: View {
         if let content = item.content, !content.isEmpty {
             list.append(DetailAction(
                 id: "summarize", title: "Summarize", runningTitle: "Summarizing…",
-                systemImage: "sparkles", isRunning: model.isSummarizing,
+                systemImage: FeatureSymbol.summarize, isRunning: model.isSummarizing,
                 help: "Generate a fresh summary and key points"
             ) { model.summarize(item) })
         }
@@ -228,8 +228,8 @@ struct ItemDetailView: View {
         }
     }
 
-    /// Summarize stays on the toolbar; the rest share one menu, keeping the
-    /// toolbar short (MACUX.md).
+    /// Summarize and Share stay on the toolbar; the rest share one menu,
+    /// keeping the toolbar short (MACUX.md).
     @ToolbarContentBuilder
     private func itemToolbar(_ item: Item) -> some ToolbarContent {
         let all = actions(for: item)
@@ -238,6 +238,10 @@ struct ItemDetailView: View {
                 Button(action: summarize.perform) { actionLabel(summarize) }
                     .disabled(model.runningAction != nil)
                     .help(summarize.help)
+            }
+            if let link = item.url.flatMap({ URL(string: $0) }), link.scheme?.hasPrefix("http") == true {
+                ShareLink(item: link) { Label("Share", systemImage: "square.and.arrow.up") }
+                    .help("Share the article's link")
             }
             Menu {
                 ForEach(all.filter { $0.id != "summarize" }) { action in

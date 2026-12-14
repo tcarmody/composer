@@ -250,7 +250,7 @@ final class ZoomingScrollView: NSScrollView {
         let scroll = ZoomingScrollView()
         scroll.hasVerticalScroller = true
         scroll.borderType = .noBorder
-        let tv = NSTextView(frame: NSRect(origin: .zero, size: scroll.contentSize))
+        let tv = QuoteAwareTextView(frame: NSRect(origin: .zero, size: scroll.contentSize))
         tv.minSize = NSSize(width: 0, height: 0)
         tv.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         tv.isVerticallyResizable = true

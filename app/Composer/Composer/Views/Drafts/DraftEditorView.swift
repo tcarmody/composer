@@ -117,7 +117,7 @@ struct DraftEditorView: View {
                         Button(action.label) { runAssist(action) }
                     }
                 } label: {
-                    Label("Assist", systemImage: "sparkles")
+                    Label("Assist", systemImage: FeatureSymbol.assist)
                 }
                 .help("AI Assist actions")
                 .accessibilityLabel("AI Assist actions")
@@ -236,7 +236,8 @@ struct DraftEditorView: View {
                     attributed: $model.editorAttributed,
                     commands: commands,
                     theme: app.theme,
-                    menuBuilder: factCheckMenuItems
+                    menuBuilder: factCheckMenuItems,
+                    onCitedQuote: { model.addSource(fromCitedQuote: $0) }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -269,7 +270,10 @@ struct DraftEditorView: View {
                     .fontPane(.sidePanel)
             }
         }
-        .navigationSubtitle(isCompact ? "" : (model.isDirty ? "Unsaved changes" : ""))
+        // The window says which draft this is and its state (BLUESKY.md, "A toolbar of
+        // verbs"): title the draft's name, subtitle saved state, words and sources.
+        // The draft panel is compact and leaves the window to its section.
+        .modifier(DraftWindowTitle(model: model, isEnabled: !isCompact))
     }
 
     private var isFactCheckIdle: Bool {
@@ -654,9 +658,17 @@ struct DraftEditorView: View {
             .sorted { ($0.sources.first?.addedAt ?? "") < ($1.sources.first?.addedAt ?? "") }
     }
 
+    /// "stratechery.com · Ben Thompson": the outlet, then the author when there is one.
+    private func sourceByline(_ group: GroupedSource) -> String? {
+        let parts = [QuotePrefill.outletName(forURL: group.url ?? ""), group.author]
+            .compactMap { $0 }.filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     private func sourceRow(_ group: GroupedSource) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xsmall) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .center, spacing: Spacing.small) {
+                FaviconView(pageURL: group.url)
                 Button {
                     app.openItem(id: group.id)
                     showSourcesPopover = false
@@ -671,12 +683,17 @@ struct DraftEditorView: View {
                     .paneFont(.caption2)
                     .foregroundStyle(.secondary)
             }
-            if let author = group.author, !author.isEmpty {
-                Text(author)
+            if let byline = sourceByline(group) {
+                Text(byline)
                     .paneFont(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             HStack {
+                if let link = group.url.flatMap(URL.init(string:)) {
+                    Link("Open Article", destination: link)
+                        .paneFont(.caption2)
+                }
                 Spacer()
                 Button("Remove all", role: .destructive) {
                     for s in group.sources { model.removeSource(s) }
@@ -814,7 +831,7 @@ struct DraftEditorView: View {
         case .ready(let action, let selection, let suggestion, let check):
             VStack(alignment: .leading, spacing: Spacing.medium) {
                 HStack {
-                    Label(action.label, systemImage: "sparkles").paneFont(.headline)
+                    Label(action.label, systemImage: FeatureSymbol.assist).paneFont(.headline)
                     Spacer()
                 }
                 Text(action.description).paneFont(.caption).foregroundStyle(.secondary)
@@ -914,5 +931,24 @@ private struct AssistChangedFactsView: View {
         .padding(Spacing.medium)
         .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The draft's name as the window title and its state as the subtitle.
+private struct DraftWindowTitle: ViewModifier {
+    @ObservedObject var model: DraftsModel
+    let isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        if isEnabled, case .editing = model.editorState {
+            content
+                .navigationTitle(model.titleDraft.isEmpty ? "Untitled Draft" : model.titleDraft)
+                .navigationSubtitle(DraftsModel.statusLine(
+                    isDirty: model.isDirty,
+                    words: DraftsModel.wordCount(model.editorAttributed.string),
+                    sources: model.sources.count))
+        } else {
+            content
+        }
     }
 }

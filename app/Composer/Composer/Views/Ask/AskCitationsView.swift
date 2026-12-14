@@ -74,10 +74,16 @@ private struct CitationRow: View {
                 Text("[\(citation.index)]")
                     .paneFont(.caption, weight: .semibold, design: .monospaced)
                     .foregroundStyle(Color.accentColor)
-                Image(systemName: icon)
-                    .paneFont(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+                // A web source shows its publisher's mark; notes and drafts
+                // keep their symbol.
+                if FaviconView.iconURL(forPage: citation.sourceURL) != nil {
+                    FaviconView(pageURL: citation.sourceURL)
+                } else {
+                    Image(systemName: icon)
+                        .paneFont(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
                 Text(citation.sourceTitle ?? "Untitled")
                     .paneFont(.callout, weight: .semibold)
                     .lineLimit(2)
