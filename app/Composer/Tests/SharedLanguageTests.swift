@@ -140,3 +140,19 @@ struct DraftHomeTests {
         #expect(model.selectedId == nil)
     }
 }
+
+@Suite("Window title and status")
+struct DraftStatusLineTests {
+    @Test("The subtitle gives saved state, words and sources")
+    func statusLine() {
+        #expect(DraftsModel.statusLine(isDirty: false, words: 1204, sources: 3).hasPrefix("Saved · "))
+        #expect(DraftsModel.statusLine(isDirty: false, words: 1204, sources: 3).hasSuffix(" words · 3 sources"))
+        #expect(DraftsModel.statusLine(isDirty: true, words: 1, sources: 0) == "Unsaved changes · 1 word")
+    }
+
+    @Test("Words are counted as words, not spaces")
+    func wordCount() {
+        #expect(DraftsModel.wordCount("  Two words.\n\n> A quote — here ") == 5)
+        #expect(DraftsModel.wordCount("") == 0)
+    }
+}

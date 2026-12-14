@@ -85,6 +85,9 @@ struct MainView: View {
                         AskView(api: app.api)
                     }
                 }
+                // The section names the window; an open draft replaces it with
+                // its own name and status (DraftEditorView).
+                .navigationTitle(app.selectedTab.rawValue)
                 .toolbar {
                     ToolbarItem(placement: .navigation) {
                         Button {
