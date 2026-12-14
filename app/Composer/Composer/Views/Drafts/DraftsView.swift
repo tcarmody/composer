@@ -16,6 +16,9 @@ struct DraftsView: View {
         } detail: {
             DraftEditorView(model: model)
         }
+        // The list column is the section's list, not a sidebar; the window's
+        // one sidebar button belongs to the mode sidebar (MainView).
+        .toolbar(removing: .sidebarToggle)
         .searchable(text: Binding(
             get: { model.query },
             set: { model.query = $0 }

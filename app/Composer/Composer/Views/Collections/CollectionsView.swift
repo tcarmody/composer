@@ -19,6 +19,9 @@ struct CollectionsView: View {
             CollectionDetailView(model: model)
                 .fontPane(.editor)
         }
+        // The list column is the section's list, not a sidebar; the window's
+        // one sidebar button belongs to the mode sidebar (MainView).
+        .toolbar(removing: .sidebarToggle)
         .searchable(text: $model.query, prompt: "Search collections")
         .focusedSceneValue(\.newItemAction, NewItemAction(title: "New Collection") {
             model.isCreating = true
