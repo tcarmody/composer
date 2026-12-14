@@ -21,7 +21,8 @@ with a copy on Railway that the Mac syncs to and that serves the web app.
   link. The Mac app appends the passage to the current draft as a blockquote with its citation (a new
   draft when none is open) and records the article as a source once it is in the library. A selection dragged from DataPoints onto a
   draft (or any cited Markdown quote pasted into one) lands as a formatted blockquote too. The Sources
-  list shows each publisher's favicon and links back to the article.
+  list shows each publisher's favicon and links back to the article. A dragged or pasted quote joins
+  Sources too, when the library has the article it cites.
 - **Notes, collections, and drafts.** A collection is an ordered outline of items, notes, and
   drafts that compiles into a draft. Drafts keep their revision history and their sources.
 - **Ask:** chat over the library, notes, and drafts, with citations (hybrid search: SQLite

@@ -285,6 +285,13 @@ final class APIClient {
         try await request("/drafts/\(id)/sources")
     }
 
+    /// Adds the library article at `url` to the draft's Sources, once; answers with
+    /// the draft's sources.
+    func addDraftSource(draftId: String, url: String, excerpt: String) async throws -> DraftSourceListResponse {
+        let body = try JSONSerialization.data(withJSONObject: ["url": url, "excerpt": excerpt])
+        return try await request("/drafts/\(draftId)/sources", method: "POST", body: body)
+    }
+
     func deleteDraftSource(draftId: String, sourceId: Int) async throws {
         let _: EmptyResponse = try await request(
             "/drafts/\(draftId)/sources/\(sourceId)",

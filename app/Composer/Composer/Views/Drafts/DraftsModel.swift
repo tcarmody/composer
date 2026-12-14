@@ -262,6 +262,20 @@ final class DraftsModel: ObservableObject {
         refreshList()
     }
 
+    /// A cited quote dropped or pasted into the draft joins its Sources, as Quote to
+    /// Draft does, when the library has the article it cites.
+    func addSource(fromCitedQuote markdown: String) {
+        guard let draftId = selectedId, let citation = QuotePrefill.citation(in: markdown) else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            if let resp = try? await self.api.addDraftSource(
+                draftId: draftId, url: citation.url, excerpt: citation.excerpt),
+               self.selectedId == draftId {
+                self.sources = resp.sources
+            }
+        }
+    }
+
     func loadSources(for draftId: String) async {
         do {
             let resp = try await api.listDraftSources(id: draftId)
