@@ -50,8 +50,15 @@ WEB_SEARCH_TOOL = "web_search_20260209"
 # A server tool that hits its iteration limit mid-turn stops with
 # stop_reason "pause_turn"; the turn is resumed by sending it back.
 MAX_PAUSE_CONTINUATIONS = 2
-EXTRACT_MAX_TOKENS = 1024
-VERIFY_MAX_TOKENS = 2048
+# Room for 20 verbatim claims with headroom: at 1024, a long draft's list was
+# cut off mid-object and failed to parse
+EXTRACT_MAX_TOKENS = 4096
+# The answer follows the model's searches and narration in the same budget
+VERIFY_MAX_TOKENS = 8192
+# Turning a malformed verification answer into JSON (see _repair_verdict)
+REPAIR_MODEL = llm.FAST_MODEL
+REPAIR_MAX_TOKENS = 4096
+REPAIR_TIMEOUT = 60.0
 # web_search_20260209 runs its searches from code Claude writes, so a crashed
 # or timed-out script costs a search too; 4 was often used up by those
 VERIFY_MAX_SEARCHES = 8
@@ -140,6 +147,69 @@ CORRECTION: <the claim rewritten to match the documents, or none>
 - contradicted: a document clearly says otherwise. Give a correction.
 - needs_context: the documents bear it out, but it misleads as written. Explain.
 - unverified: the documents don't settle it. When in doubt, say unverified: the claim gets a web search either way."""
+
+
+# Extraction asks for structured output, so the API guarantees JSON of this
+# shape: a verbatim quote can't break it with an unescaped quotation mark.
+EXTRACT_SCHEMA: dict = {
+    "type": "object",
+    "properties": {
+        "claims": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "claim": {"type": "string"},
+                    "kind": {
+                        "type": "string",
+                        "enum": ["stat", "date", "name", "quote", "event", "attribution", "cause"],
+                    },
+                },
+                "required": ["claim", "kind"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["claims"],
+    "additionalProperties": False,
+}
+
+# The web_search verification answers in prose-wrapped JSON (structured output
+# can't be combined with the search's citations). When that JSON doesn't parse,
+# a fast call restates the answer in this shape.
+VERIFY_SCHEMA: dict = {
+    "type": "object",
+    "properties": {
+        "verdict": {
+            "type": "string",
+            "enum": ["supported", "contradicted", "unverified", "needs_context"],
+        },
+        "explanation": {"type": "string"},
+        "suggested_correction": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "sources": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "url": {"type": "string"},
+                    "snippet": {"type": "string"},
+                },
+                "required": ["title", "url", "snippet"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["verdict", "explanation", "suggested_correction", "sources"],
+    "additionalProperties": False,
+}
+
+REPAIR_SYSTEM = """You turn a fact-checker's answer into JSON. The answer was meant to be JSON but is malformed: for example a quotation mark inside a string isn't escaped, or a comma is missing. Restate it exactly in the required shape. Keep its verdict, explanation, correction, and every source with its URL; do not add, drop, or judge anything."""
+
+
+def _json_format(schema: dict) -> dict:
+    """output_config for structured output matching `schema`."""
+    return {"format": {"type": "json_schema", "schema": schema}}
 
 
 class FactCheckError(Exception):
@@ -434,6 +504,7 @@ async def _extract_claims(
         model=config.LLM_MODEL or EXTRACT_MODEL,
         max_tokens=EXTRACT_MAX_TOKENS,
         system=EXTRACT_SYSTEM,
+        output_config=_json_format(EXTRACT_SCHEMA),
         messages=[{"role": "user", "content": "\n\n".join(user_parts)}],
         timeout=EXTRACT_TIMEOUT,
     )
@@ -593,7 +664,11 @@ async def _verify_claim(
         messages=[{"role": "user", "content": "\n\n".join(user_parts)}],
         timeout=VERIFY_TIMEOUT,
     )
-    raw = _parse_json(text)
+    try:
+        raw = _parse_json(text)
+    except FactCheckError as e:
+        logger.info("Verification for %s wasn't valid JSON (%s); repairing", claim.id, e)
+        raw = await _repair_verdict(text, provider)
     if not isinstance(raw, dict):
         raise FactCheckError("Verification response was not a JSON object.")
 
@@ -631,6 +706,26 @@ async def _verify_claim(
     )
 
 
+async def _repair_verdict(text: str, provider: AnthropicProvider) -> dict:
+    """Restate a malformed verification answer as JSON, with structured output."""
+    repaired = await _ask(
+        provider,
+        model=REPAIR_MODEL,
+        max_tokens=REPAIR_MAX_TOKENS,
+        system=REPAIR_SYSTEM,
+        output_config=_json_format(VERIFY_SCHEMA),
+        messages=[{"role": "user", "content": f"The answer to restate:\n\n{text}"}],
+        timeout=REPAIR_TIMEOUT,
+    )
+    try:
+        raw = json.loads(repaired)
+    except json.JSONDecodeError as e:
+        raise FactCheckError(f"Could not parse response as JSON: {e}") from e
+    if not isinstance(raw, dict):
+        raise FactCheckError("Verification response was not a JSON object.")
+    return raw
+
+
 def _as_str(value: object) -> str:
     """Coerce a JSON value to a stripped string. Non-strings become ''."""
     if isinstance(value, str):
@@ -666,6 +761,9 @@ async def _ask(
             conversation = [*conversation, {"role": "assistant", "content": response.content}]
     except llm.LLM_ERRORS as e:
         raise FactCheckError(llm.describe_error(e)) from e
+    if response.stop_reason == "max_tokens":
+        # A cut-off answer is cut-off JSON; say so rather than report a parse error
+        raise FactCheckError("Claude ran out of room before finishing its answer. Try a shorter selection.")
     text = _final_text(response.content)
     if not text:
         raise FactCheckError("Anthropic returned no text.")
