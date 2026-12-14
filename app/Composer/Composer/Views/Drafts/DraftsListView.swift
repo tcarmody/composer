@@ -3,6 +3,7 @@ import DPUI
 
 struct DraftsListView: View {
     @ObservedObject var model: DraftsModel
+    @EnvironmentObject private var app: AppState
     @Environment(\.composerDensity) private var density
 
     var body: some View {
@@ -43,7 +44,8 @@ struct DraftsListView: View {
                     set: { model.select($0) }
                 )) {
                     ForEach(filtered) { draft in
-                        DraftRow(draft: draft, density: density).tag(draft.id)
+                        DraftRow(draft: draft, density: density,
+                                 isInWindow: app.draftWindowIDs.contains(draft.id)).tag(draft.id)
                     }
                 }
                 .listStyle(.inset)
@@ -65,6 +67,8 @@ private struct DraftRow: View {
     @Environment(\.composerTypeface) private var typeface
     let draft: Draft
     let density: ListDensity
+    /// Open in a window of its own; choosing it brings that window forward.
+    var isInWindow = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xsmall) {
@@ -73,6 +77,12 @@ private struct DraftRow: View {
                     .paneTypeface(size: 13, weight: .medium)
                     .lineLimit(1)
                 Spacer(minLength: 4)
+                if isInWindow {
+                    Image(systemName: "macwindow")
+                        .paneFont(.caption)
+                        .foregroundStyle(.secondary)
+                        .help("Open in its own window")
+                }
                 StatusBadge(status: draft.status)
             }
             if density.showSummaryPreview, !previewBody.isEmpty {
@@ -87,7 +97,7 @@ private struct DraftRow: View {
         }
         .padding(.vertical, density.verticalPadding)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(displayTitle), \(draft.status.label)")
+        .accessibilityLabel("\(displayTitle), \(draft.status.label)\(isInWindow ? ", open in its own window" : "")")
     }
 
     private var displayTitle: String {

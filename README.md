@@ -12,11 +12,11 @@ with a copy on Railway that the Mac syncs to and that serves the web app.
 - **Library:** articles promoted from DataPoints (`/v1/ingest/items`, idempotent on
   `source + source_ref`), with their summaries, key points, and newsletter briefs. Items can
   be refreshed from DataPoints, re-fetched, summarized, archived, and deleted.
-- **Rows and toolbar:** Library rows lead with the publisher's favicon and keep the date in a trailing column; Ask citations show the favicon of a web source; an item's toolbar has Summarize and Share.
+- **Rows and toolbar:** Library rows lead with the publisher's favicon and keep the date in a trailing column; Ask citations show the favicon of a web source; an item's toolbar has Summarize and Share. The window title is the section, or the open draft's name, with its saved state, words and sources as the subtitle.
 - **Draft windows:** File > New Draft Window (⇧⌘N) and Open Draft in Window (⌥⌘O) put a draft in a window
   of its own, one window per draft, which macOS can tile beside the reader in this app or in DataPoints. The
   Draft pane lets go of a draft when its window opens. View > Reading, Quoting and Writing Layout (⌥⌘1 to ⌥⌘3)
-  arrange the main window: sidebar and reading, reading beside the draft, the draft alone.
+  arrange the main window: sidebar and reading, reading beside the draft, the draft alone. View > Quoting Layout (⌥⌘2) sets the reader and the draft panel to equal widths; DataPoints' Quoting and Writing layouts tile its window beside the draft window (`composer://draft?tile=half` or `twoThirds`). A draft has one home: choosing a draft that has a window, in the Drafts tab or the draft panel, brings its window forward, and the Drafts list marks it with a window glyph.
 - **Quotes from DataPoints:** DataPoints' Quote to Draft opens a `composer://quote?text=…&url=…&title=…&item=…`
   link. The Mac app appends the passage to the current draft as a blockquote with its citation (a new
   draft when none is open) and records the article as a source once it is in the library. A selection dragged from DataPoints onto a
@@ -79,7 +79,7 @@ in `pyproject.toml`.
 ```bash
 make app                                          # release, host arch, signed
 make app-run                                      # ...and launch it
-make app-test                                     # unit tests (Swift Testing)
+make app-test                                     # unit tests (Swift Testing; uses Xcode when the CLT lack SwiftUI macros)
 uv run dpcommon-macapp app --universal            # arm64 + x86_64
 uv run dpcommon-macapp app --sign "Apple Development"   # or set CODESIGN_IDENTITY
 ```
