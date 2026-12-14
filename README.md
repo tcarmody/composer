@@ -78,7 +78,7 @@ in `pyproject.toml`.
 ```bash
 make app                                          # release, host arch, signed
 make app-run                                      # ...and launch it
-make app-test                                     # unit tests (Swift Testing)
+make app-test                                     # unit tests (Swift Testing; uses Xcode when the CLT lack SwiftUI macros)
 uv run dpcommon-macapp app --universal            # arm64 + x86_64
 uv run dpcommon-macapp app --sign "Apple Development"   # or set CODESIGN_IDENTITY
 ```
