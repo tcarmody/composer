@@ -65,6 +65,7 @@ final class AppState: ObservableObject {
 
     init() {
         self.draftsModel = DraftsModel(api: api)
+        draftsModel.openElsewhere = { [weak self] id in self?.surfaceDraftWindowIfOpen(id) ?? false }
         Typography.currentTypeface = AppearanceDefaults.loadTypeface()
         api.apiKey = apiKey.isEmpty ? nil : apiKey
         supervisor.objectWillChange
@@ -206,17 +207,33 @@ final class AppState: ObservableObject {
 
     /// A draft window is about to load `id`. The Draft pane lets go of that draft first,
     /// saving it, so the two never edit one draft at once.
+    /// Drafts open in windows of their own, for the Drafts list's window glyph.
+    @Published private(set) var draftWindowIDs: Set<String> = []
+    /// A draft whose window should come forward; the main window's link
+    /// handler opens it, which surfaces the existing window.
+    @Published var draftWindowToSurface: String?
+
+    /// One home per draft: the Drafts tab and the Draft pane don't open a draft
+    /// that has a window; they bring the window forward instead.
+    func surfaceDraftWindowIfOpen(_ id: String) -> Bool {
+        guard draftWindows[id] != nil else { return false }
+        draftWindowToSurface = id
+        return true
+    }
+
     func draftWindowOpened(_ id: String, model: DraftsModel) async {
         if draftsModel.selectedId == id {
             if draftsModel.isDirty { await draftsModel.saveNow() }
             draftsModel.select(nil)
         }
         draftWindows[id] = model
+        draftWindowIDs.insert(id)
         frontDraftWindowID = id
     }
 
     func draftWindowClosed(_ id: String) {
         draftWindows[id] = nil
+        draftWindowIDs.remove(id)
         if frontDraftWindowID == id { frontDraftWindowID = nil }
         draftsModel.refreshList()
     }

@@ -59,7 +59,14 @@ private struct ComposerLinkHandler: ViewModifier {
     @Environment(\.openWindow) private var openWindow
 
     func body(content: Content) -> some View {
-        content.onOpenURL { url in
+        content
+        .onChange(of: appState.draftWindowToSurface) { _, id in
+            guard let id else { return }
+            appState.draftWindowToSurface = nil
+            // Opening a draft that has a window brings that window forward.
+            openWindow(id: DraftWindowView.sceneID, value: id)
+        }
+        .onOpenURL { url in
             if AppState.isDraftWindowLink(url) {
                 Task {
                     guard let id = await appState.draftIDForDraftWindowLink() else { return }

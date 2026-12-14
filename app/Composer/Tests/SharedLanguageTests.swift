@@ -100,3 +100,20 @@ struct SharedLanguageTests {
         #expect(!AppState.isDraftWindowLink(try link("https://draft")))
     }
 }
+
+@Suite("One home per draft")
+@MainActor
+struct DraftHomeTests {
+    @Test("A draft open in its own window isn't opened again in the main window")
+    func windowedDraftStaysInItsWindow() throws {
+        let model = DraftsModel(api: APIClient(baseURL: URL(string: "http://127.0.0.1:9")))
+        var surfaced: [String] = []
+        model.openElsewhere = { id in
+            surfaced.append(id)
+            return id == "in-window"
+        }
+        model.select("in-window")
+        #expect(surfaced == ["in-window"])
+        #expect(model.selectedId == nil)
+    }
+}
