@@ -173,3 +173,13 @@ struct DroppedQuoteCitationTests {
         #expect(QuotePrefill.citation(in: "Not a quote") == nil)
     }
 }
+
+@Suite("Pane minimums")
+struct PaneMinimumTests {
+    @Test("The window is wide enough for every pane it shows")
+    func windowWidth() {
+        #expect(MainView.PaneMinimum.windowWidth(sidebar: true, draftPanel: true) == 982)
+        #expect(MainView.PaneMinimum.windowWidth(sidebar: false, draftPanel: true) == 801)
+        #expect(MainView.PaneMinimum.windowWidth(sidebar: false, draftPanel: false) == 720)
+    }
+}

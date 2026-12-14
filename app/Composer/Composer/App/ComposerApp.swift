@@ -7,7 +7,8 @@ struct ComposerApp: App {
     var body: some Scene {
         WindowGroup {
             themed(MainView().trackFocusedFontPane())
-                .frame(minWidth: 900, minHeight: 600)
+                // The minimum width follows the panes shown (MainView.PaneMinimum).
+                .frame(minHeight: 600)
                 .modifier(ComposerLinkHandler())
         }
         .windowStyle(.titleBar)
