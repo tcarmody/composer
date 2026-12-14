@@ -11,7 +11,7 @@ let package = Package(
     dependencies: [
         // DPUI: the UI tokens shared with DataPoints (spacing, status tones,
         // list density, theme palettes, text scale steps).
-        .package(url: "https://github.com/tcarmody/datapoints-common", branch: "claude/project-thread-nap8j0"),
+        .package(url: "https://github.com/tcarmody/datapoints-common", from: "0.5.0"),
     ],
     targets: [
         .executableTarget(
