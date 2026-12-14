@@ -101,6 +101,46 @@ struct SharedLanguageTests {
     }
 }
 
+@Suite("Layout presets")
+struct WindowLayoutTests {
+    @Test("Quoting puts the last divider halfway, Writing at a third")
+    func dividerPositions() {
+        #expect(WindowLayout.lastDividerPosition(total: 1001, divider: 1, fraction: 0.5) == 500)
+        #expect(WindowLayout.lastDividerPosition(total: 901, divider: 1, fraction: 2.0 / 3.0) == 300)
+    }
+
+    @Test("The draft window takes the right-hand share of the screen")
+    func draftFrame() {
+        let visible = CGRect(x: 0, y: 25, width: 1500, height: 900)
+        #expect(WindowLayout.draftFrame(in: visible, share: .half) == CGRect(x: 750, y: 25, width: 750, height: 900))
+        #expect(WindowLayout.draftFrame(in: visible, share: .twoThirds) == CGRect(x: 500, y: 25, width: 1000, height: 900))
+    }
+
+    @Test("A draft link may ask for a share")
+    func shareFromLink() throws {
+        #expect(WindowLayout.share(for: try #require(URL(string: "composer://draft?tile=half"))) == .half)
+        #expect(WindowLayout.share(for: try #require(URL(string: "composer://draft?tile=twoThirds"))) == .twoThirds)
+        #expect(WindowLayout.share(for: try #require(URL(string: "composer://draft"))) == nil)
+    }
+}
+
+@Suite("One home per draft")
+@MainActor
+struct DraftHomeTests {
+    @Test("A draft open in its own window isn't opened again in the main window")
+    func windowedDraftStaysInItsWindow() throws {
+        let model = DraftsModel(api: APIClient(baseURL: URL(string: "http://127.0.0.1:9")))
+        var surfaced: [String] = []
+        model.openElsewhere = { id in
+            surfaced.append(id)
+            return id == "in-window"
+        }
+        model.select("in-window")
+        #expect(surfaced == ["in-window"])
+        #expect(model.selectedId == nil)
+    }
+}
+
 @Suite("Window title and status")
 struct DraftStatusLineTests {
     @Test("The subtitle gives saved state, words and sources")

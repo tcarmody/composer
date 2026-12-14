@@ -131,6 +131,11 @@ final class DraftsModel: ObservableObject {
         }
     }
 
+    /// Asked before this model opens a draft. Returning true means the draft
+    /// is already open elsewhere (its own window, which comes forward), so
+    /// this model leaves it alone. Set only on the main window's model.
+    var openElsewhere: ((String) -> Bool)?
+
     /// "Saved · 1,204 words · 3 sources", for the window subtitle.
     nonisolated static func statusLine(isDirty: Bool, words: Int, sources: Int) -> String {
         var parts = [isDirty ? "Unsaved changes" : "Saved"]
@@ -148,6 +153,7 @@ final class DraftsModel: ObservableObject {
     }
 
     func select(_ id: String?) {
+        if let id, id != selectedId, openElsewhere?(id) == true { return }
         autosaveTask?.cancel()
         // A style check belongs to the draft it read.
         if id != selectedId { cancelStyleCheck() }
