@@ -1,4 +1,4 @@
-.PHONY: setup backend web dev test clean app app-run app-test check style-update
+.PHONY: setup backend backend-dotenv web dev test clean app app-run app-test check style-update
 
 # One-time setup. uv installs the Python in .python-version (3.14) into .venv
 # itself, so the system python3 doesn't matter. Install uv once with
@@ -10,9 +10,14 @@ setup:
 	mkdir -p data
 	@echo "Setup complete. Copy .env.example to .env if you want auth, then 'make dev'."
 
-# Run backend only
+# Run backend only. Secrets come from Railway's "development" environment when
+# the CLI is linked and logged in, else from .env (see scripts/with_secrets.py).
+# `make backend-dotenv` skips Railway.
 backend:
-	uv run uvicorn backend.server:app --reload --port 5006
+	uv run python scripts/with_secrets.py -m uvicorn backend.server:app --reload --port 5006
+
+backend-dotenv:
+	SECRETS_SOURCE=dotenv uv run uvicorn backend.server:app --reload --port 5006
 
 # Run frontend only
 web:

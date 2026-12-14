@@ -5,8 +5,9 @@ import Foundation
 ///
 /// On start, checks whether something is already bound to :5006. If yes,
 /// we back off (externallyManaged). Otherwise we spawn
-/// `.venv/bin/python -m uvicorn backend.server:app --port 5006` from the
-/// configured project root, pipe stdout+stderr into a ring buffer, and
+/// `.venv/bin/python scripts/with_secrets.py -m uvicorn backend.server:app
+/// --port 5006` (secrets from Railway, else .env) from the configured
+/// project root, pipe stdout+stderr into a ring buffer, and
 /// poll /v1/health until it responds or we give up.
 ///
 /// On app termination we SIGTERM the child and wait up to 2s, then SIGKILL.
@@ -84,7 +85,16 @@ final class BackendSupervisor: ObservableObject, @unchecked Sendable {
         let proc = Process()
         proc.executableURL = python
         proc.currentDirectoryURL = projectRoot
-        proc.arguments = ["-m", "uvicorn", "backend.server:app", "--port", "5006"]
+        // scripts/with_secrets.py pulls secrets (Google Docs OAuth client, ...)
+        // from Railway's development environment, falls back to .env when
+        // Railway isn't reachable and logs "[secrets] ..." either way, then
+        // execs uvicorn in place, so this process is still the server.
+        var launchPrefix: [String] = []
+        let secretsScript = projectRoot.appendingPathComponent("scripts/with_secrets.py")
+        if FileManager.default.fileExists(atPath: secretsScript.path) {
+            launchPrefix = [secretsScript.path]
+        }
+        proc.arguments = launchPrefix + ["-m", "uvicorn", "backend.server:app", "--port", "5006"]
         proc.environment = buildEnvironment()
 
         let pipe = Pipe()
