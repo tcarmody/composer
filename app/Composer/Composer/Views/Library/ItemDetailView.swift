@@ -124,10 +124,11 @@ struct ItemDetailView: View {
     private func header(_ item: Item) -> some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
             HStack {
+                // Source in the accent, as in DataPoints' reader header
+                // (datapoints-common docs/UI-LANGUAGE.md).
                 Text(sourceLine(item))
-                    .paneFont(.caption)
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
+                    .paneFont(.caption, weight: .semibold)
+                    .foregroundStyle(.tint)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(verboseSourceLine(item))

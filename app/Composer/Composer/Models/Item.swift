@@ -28,6 +28,17 @@ struct ItemSummary: Decodable, Identifiable, Hashable {
     }
 
     var isArchived: Bool { archivedAt != nil }
+
+    /// Where the item came from, for the row's meta line: the article's host
+    /// ("stratechery.com"), else its author, else the source system. The same
+    /// origin · time line DataPoints' rows use.
+    var originLabel: String {
+        if let url, let host = URL(string: url)?.host(), !host.isEmpty {
+            return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        }
+        if let author, !author.isEmpty { return author }
+        return source
+    }
 }
 
 struct Item: Decodable, Identifiable, Hashable {

@@ -63,6 +63,10 @@ struct AppCommands: Commands {
         // MARK: View — top-level mode switches and panel toggles
 
         CommandGroup(after: .sidebar) {
+            Button(appState.isModeSidebarVisible ? "Hide Sidebar" : "Show Sidebar") {
+                appState.toggleModeSidebar()
+            }
+            .keyboardShortcut("s", modifiers: [.control, .option, .command])
             Divider()
             Button("Library") { appState.selectedTab = .library }
                 .keyboardShortcut("1", modifiers: .command)

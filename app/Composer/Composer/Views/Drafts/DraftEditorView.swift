@@ -121,56 +121,43 @@ struct DraftEditorView: View {
                 .help("AI Assist actions")
                 .accessibilityLabel("AI Assist actions")
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    if model.isReadyPanelOpen { model.closeReadiness() } else { model.openReadiness() }
-                } label: {
-                    Label("Ready?", systemImage: "checkmark.seal")
-                }
-                .help("Everything still open before publishing, in one list")
-                .accessibilityLabel("Ready to publish")
-            }
+            // Ready, Fact-check and Style share one Check menu, and History
+            // and Export sit under More, so the default toolbar stays at three
+            // items (MACUX.md: ~5–7 before it stops being scannable). Fact-check,
+            // Style and History are also in the Tools menu.
             ToolbarItem(placement: .primaryAction) {
                 Menu {
+                    Button(model.isReadyPanelOpen ? "Hide Ready to Publish" : "Ready to Publish?") {
+                        if model.isReadyPanelOpen { model.closeReadiness() } else { model.openReadiness() }
+                    }
+                    Divider()
                     Button("Fact-check Selection") { runFactCheck(useSelection: true) }
                         .disabled(!hasSelection)
                     Button("Fact-check Entire Draft") { runFactCheck(useSelection: false) }
+                    Divider()
+                    Button("Check Style") { model.startStyleCheck() }
                 } label: {
-                    Label("Fact-check", systemImage: "checkmark.shield")
+                    Label("Check", systemImage: "checkmark.seal")
                 }
-                .help("Verify claims against sources")
-                .accessibilityLabel("Fact-check")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    model.startStyleCheck()
-                } label: {
-                    Label("Style", systemImage: "textformat.abc")
-                }
-                .help("Check the draft against The Batch's style guide")
-                .accessibilityLabel("Check style")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    model.showHistory()
-                } label: {
-                    Label("History", systemImage: "clock.arrow.circlepath")
-                }
-                .help("Browse and restore earlier versions of this draft")
-                .accessibilityLabel("Draft history")
+                .help("Ready to publish, fact-check, and style check")
+                .accessibilityLabel("Check draft")
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button("Markdown (.md)…") { exportMarkdown(draft: draft) }
-                    Button("HTML (.html)…") { exportHTML(draft: draft) }
-                    Button("Copy HTML to Clipboard") { copyHTML(draft: draft) }
+                    Button("History…") { model.showHistory() }
                     Divider()
-                    googleDocsButtons(draft: draft)
+                    Menu("Export") {
+                        Button("Markdown (.md)…") { exportMarkdown(draft: draft) }
+                        Button("HTML (.html)…") { exportHTML(draft: draft) }
+                        Button("Copy HTML to Clipboard") { copyHTML(draft: draft) }
+                        Divider()
+                        googleDocsButtons(draft: draft)
+                    }
                 } label: {
-                    Label("Export", systemImage: "square.and.arrow.up")
+                    Label("More", systemImage: "ellipsis.circle")
                 }
-                .help("Export draft")
-                .accessibilityLabel("Export draft")
+                .help("History and export")
+                .accessibilityLabel("More draft actions")
             }
         }
     }

@@ -15,6 +15,10 @@ final class AppState: ObservableObject {
     @Published var isDraftPanelVisible: Bool = UserDefaults.standard.bool(forKey: "isDraftPanelVisible") {
         didSet { UserDefaults.standard.set(isDraftPanelVisible, forKey: "isDraftPanelVisible") }
     }
+    /// The mode sidebar on the left. Shown unless the user has hidden it.
+    @Published var isModeSidebarVisible: Bool = UserDefaults.standard.object(forKey: "isModeSidebarVisible") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(isModeSidebarVisible, forKey: "isModeSidebarVisible") }
+    }
     @Published var theme: AppTheme = AppearanceDefaults.loadTheme() {
         didSet {
             UserDefaults.standard.set(theme.rawValue, forKey: "appTheme")
@@ -112,6 +116,22 @@ final class AppState: ObservableObject {
         selectedTab = .library
     }
 
+    /// The item id in a `composer://item/<id>` link, the URL DataPoints gets
+    /// back when it sends an article here and opens from "Open in Composer".
+    nonisolated static func itemID(fromLink url: URL) -> String? {
+        guard url.scheme == "composer", url.host() == "item" else { return nil }
+        let id = url.lastPathComponent
+        return id.isEmpty || id == "/" ? nil : id
+    }
+
+    /// Opens a `composer://` link. Returns false for links it doesn't know.
+    @discardableResult
+    func open(link url: URL) -> Bool {
+        guard let id = Self.itemID(fromLink: url) else { return false }
+        openItem(id: id)
+        return true
+    }
+
     func openNote(id: String) {
         pendingNoteSelection = id
         selectedTab = .notes
@@ -183,6 +203,10 @@ final class AppState: ObservableObject {
 
     func toggleDraftPanel() {
         isDraftPanelVisible.toggle()
+    }
+
+    func toggleModeSidebar() {
+        isModeSidebarVisible.toggle()
     }
 
     func startHealthPolling() {
