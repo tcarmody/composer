@@ -15,7 +15,7 @@ export function Library({ onQuoteCreated, initialSelectedId = null }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId)
 
   return (
-    <div className="flex h-[calc(100vh-65px)]">
+    <div className="flex h-screen">
       <aside className="w-[380px] border-r flex flex-col">
         <div className="p-3 border-b space-y-2">
           <input

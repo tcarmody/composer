@@ -9,7 +9,7 @@ interface Props {
 
 export function Notes({ selectedId, onSelect, focusRequest }: Props) {
   return (
-    <div className="flex h-[calc(100vh-65px)]">
+    <div className="flex h-screen">
       <aside className="w-[320px] border-r flex flex-col">
         <NotesList selectedId={selectedId} onSelect={onSelect} />
       </aside>

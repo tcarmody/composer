@@ -6,7 +6,7 @@ export function Collections() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   return (
-    <div className="flex h-[calc(100vh-65px)]">
+    <div className="flex h-screen">
       <aside className="w-[320px] border-r flex flex-col">
         <CollectionsList
           selectedId={selectedId}
