@@ -36,4 +36,37 @@ struct SharedLanguageTests {
         #expect(AppState.itemID(fromLink: try #require(URL(string: "https://item/abc"))) == nil)
         #expect(AppState.itemID(fromLink: try #require(URL(string: "composer://item/"))) == nil)
     }
+
+    @Test("composer://quote carries a passage and its source")
+    func parsesQuoteLinks() throws {
+        var parts = URLComponents()
+        parts.scheme = "composer"
+        parts.host = "quote"
+        parts.queryItems = [
+            URLQueryItem(name: "text", value: "First line.\nSecond & third?"),
+            URLQueryItem(name: "url", value: "https://www.example.com/a?b=1&c=2"),
+            URLQueryItem(name: "title", value: "A Title"),
+            URLQueryItem(name: "item", value: "cmp-item-abc"),
+        ]
+        let quote = try #require(QuoteLink(url: try #require(parts.url)))
+        #expect(quote.text == "First line.\nSecond & third?")
+        #expect(quote.source.url == "https://www.example.com/a?b=1&c=2")
+        #expect(quote.source.title == "A Title")
+        #expect(quote.source.itemId == "cmp-item-abc")
+        #expect(quote.source.author == nil)
+        let body = QuotePrefill.build(selection: quote.text, source: quote.source)
+        #expect(body == "> First line.\n> Second & third?\n\n— [example.com](https://www.example.com/a?b=1&c=2)\n\n")
+    }
+
+    @Test("A quote link needs text, and cites only web links")
+    func rejectsBadQuoteLinks() throws {
+        #expect(QuoteLink(url: try #require(URL(string: "composer://quote"))) == nil)
+        #expect(QuoteLink(url: try #require(URL(string: "composer://quote?text=%20"))) == nil)
+        #expect(QuoteLink(url: try #require(URL(string: "composer://item/abc?text=x"))) == nil)
+        let local = try #require(QuoteLink(url: try #require(URL(string: "composer://quote?text=x&url=file:///etc/hosts"))))
+        #expect(local.source.url == nil)
+        let long = String(repeating: "a", count: QuoteLink.maxLength + 50)
+        let cut = try #require(QuoteLink(url: try #require(URL(string: "composer://quote?text=\(long)"))))
+        #expect(cut.text.count == QuoteLink.maxLength)
+    }
 }

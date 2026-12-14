@@ -12,6 +12,49 @@ struct QuoteSource {
     let url: String?
     let publishedAt: String?
     let itemId: String?
+
+    /// The same source without its library item, for a quote whose item isn't here yet.
+    var withoutItem: QuoteSource {
+        QuoteSource(title: title, author: author, url: url, publishedAt: publishedAt, itemId: nil)
+    }
+}
+
+/// A `composer://quote?text=…&url=…&title=…&author=…&item=…` link: a passage selected in
+/// DataPoints (Article > Quote to Draft), to be appended to the current draft with its
+/// citation. `item` is the Composer item id DataPoints got back when it sent the article.
+struct QuoteLink {
+    /// Longer selections are cut here; a link is not the place for a whole article.
+    static let maxLength = 20_000
+
+    let text: String
+    let source: QuoteSource
+
+    init?(url: URL) {
+        guard url.scheme == "composer", url.host() == "quote",
+              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        else { return nil }
+        func value(_ name: String) -> String? {
+            guard let raw = items.first(where: { $0.name == name })?.value else { return nil }
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        guard let text = value("text") else { return nil }
+        self.text = String(text.prefix(Self.maxLength))
+        source = QuoteSource(
+            title: value("title"),
+            author: value("author"),
+            url: value("url").flatMap(Self.webLink),
+            publishedAt: nil,
+            itemId: value("item")
+        )
+    }
+
+    /// Only http and https links are cited: the link comes from outside the app.
+    private static func webLink(_ string: String) -> String? {
+        guard let scheme = URL(string: string)?.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else { return nil }
+        return string
+    }
 }
 
 enum QuotePrefill {

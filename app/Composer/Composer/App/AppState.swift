@@ -119,12 +119,43 @@ final class AppState: ObservableObject {
         return id.isEmpty || id == "/" ? nil : id
     }
 
-    /// Opens a `composer://` link. Returns false for links it doesn't know.
+    /// Opens a `composer://` link: `item/<id>` shows that item, `quote?…` appends a
+    /// passage to the current draft. Returns false for links it doesn't know.
     @discardableResult
     func open(link url: URL) -> Bool {
-        guard let id = Self.itemID(fromLink: url) else { return false }
-        openItem(id: id)
-        return true
+        if let id = Self.itemID(fromLink: url) {
+            openItem(id: id)
+            return true
+        }
+        if let quote = QuoteLink(url: url) {
+            receive(quote: quote)
+            return true
+        }
+        return false
+    }
+
+    /// Appends a passage sent from DataPoints to the current draft, with its citation, or
+    /// starts a draft with it when none is open. The article is recorded as a source of
+    /// the draft when it is already in the library; an article sent a moment ago arrives
+    /// with the next sync pull, so until then the quote is cited by its link alone.
+    func receive(quote: QuoteLink) {
+        Task { [weak self] in
+            guard let self else { return }
+            var source = quote.source
+            if let id = source.itemId, (try? await self.api.getItem(id: id)) == nil {
+                source = source.withoutItem
+            }
+            let body = QuotePrefill.build(
+                selection: quote.text,
+                source: source,
+                smartQuotes: self.smartQuotesAutoConvert
+            )
+            do {
+                try await self.appendQuoteToCurrentDraft(body: body, selection: quote.text, source: source)
+            } catch {
+                print("receive(quote:) failed: \(error)")
+            }
+        }
     }
 
     func openNote(id: String) {

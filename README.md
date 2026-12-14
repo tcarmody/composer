@@ -12,6 +12,9 @@ with a copy on Railway that the Mac syncs to and that serves the web app.
 - **Library:** articles promoted from DataPoints (`/v1/ingest/items`, idempotent on
   `source + source_ref`), with their summaries, key points, and newsletter briefs. Items can
   be refreshed from DataPoints, re-fetched, summarized, archived, and deleted.
+- **Quotes from DataPoints:** DataPoints' Quote to Draft opens a `composer://quote?text=…&url=…&title=…&item=…`
+  link. The Mac app appends the passage to the current draft as a blockquote with its citation (a new
+  draft when none is open) and records the article as a source once it is in the library.
 - **Notes, collections, and drafts.** A collection is an ordered outline of items, notes, and
   drafts that compiles into a draft. Drafts keep their revision history and their sources.
 - **Ask:** chat over the library, notes, and drafts, with citations (hybrid search: SQLite
