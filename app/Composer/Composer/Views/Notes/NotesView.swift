@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 struct NotesView: View {
     @StateObject private var model: NotesModel
@@ -12,6 +13,7 @@ struct NotesView: View {
         NavigationSplitView {
             NotesListView(model: model)
                 .fontPane(.list)
+                .rememberSplitLayout("Composer.notes")
                 .navigationSplitViewColumnWidth(min: 260, ideal: 300)
         } detail: {
             NoteEditorView(model: model)

@@ -23,6 +23,7 @@ struct AskView: View {
             .frame(minWidth: 420, maxHeight: .infinity)
             .composerSurface(.reading)
             .fontPane(.editor)
+            .rememberSplitLayout("Composer.ask")
 
             AskCitationsView(model: model, onOpenSource: openSource)
                 .frame(minWidth: 260, idealWidth: 320, maxHeight: .infinity)
