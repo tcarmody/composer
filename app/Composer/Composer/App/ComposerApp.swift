@@ -8,13 +8,25 @@ struct ComposerApp: App {
         WindowGroup {
             themed(MainView().trackFocusedFontPane())
                 .frame(minWidth: 900, minHeight: 600)
-                .onOpenURL { url in appState.open(link: url) }
+                .modifier(ComposerLinkHandler())
         }
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified)
         .commands {
             AppCommands(appState: appState, fontSizes: appState.fontSizes)
         }
+
+        // A draft in its own window. Keyed by the draft's id, so asking for a draft
+        // that is already open surfaces its window.
+        WindowGroup("Draft", id: DraftWindowView.sceneID, for: String.self) { $draftID in
+            themed(DraftWindowView(draftID: draftID, api: appState.api).trackFocusedFontPane())
+                .frame(minWidth: 480, minHeight: 400)
+        }
+        .defaultSize(width: 720, height: 800)
+        .windowToolbarStyle(.unified)
+        // composer:// links belong to the main window; without this a link could
+        // open an empty draft window to receive it.
+        .handlesExternalEvents(matching: [])
 
         Settings {
             themed(SettingsView())
@@ -37,5 +49,25 @@ struct ComposerApp: App {
                 typeface: appState.typeface,
                 density: appState.listDensity
             )
+    }
+}
+
+/// Receives `composer://` links in the main window. `draft` opens a draft in a window of
+/// its own, which needs the scene's `openWindow`; the rest go to `AppState`.
+private struct ComposerLinkHandler: ViewModifier {
+    @EnvironmentObject private var appState: AppState
+    @Environment(\.openWindow) private var openWindow
+
+    func body(content: Content) -> some View {
+        content.onOpenURL { url in
+            if AppState.isDraftWindowLink(url) {
+                Task {
+                    guard let id = await appState.draftIDForDraftWindowLink() else { return }
+                    openWindow(id: DraftWindowView.sceneID, value: id)
+                }
+            } else {
+                appState.open(link: url)
+            }
+        }
     }
 }

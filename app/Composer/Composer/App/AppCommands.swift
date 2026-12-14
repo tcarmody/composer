@@ -11,6 +11,16 @@ struct AppCommands: Commands {
     @FocusedValue(\.formatAction) private var formatAction
     @FocusedValue(\.toolsAction) private var toolsAction
     @FocusedValue(\.shareAction) private var shareAction
+    @Environment(\.openWindow) private var openWindow
+
+    /// Opens a draft in a window of its own: the Draft pane's draft when asked to move
+    /// it and there is one, otherwise a new draft.
+    private func openDraftWindow(movingPaneDraft: Bool) {
+        Task {
+            guard let id = await appState.draftIDForNewWindow(movingPaneDraft: movingPaneDraft) else { return }
+            openWindow(id: DraftWindowView.sceneID, value: id)
+        }
+    }
 
     /// Text size, per pane. The shortcuts act on the pane last focused or
     /// clicked; the submenu reaches every pane directly.
@@ -51,6 +61,10 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("n", modifiers: .command)
             .disabled(newItemAction == nil)
+            Button("New Draft Window") { openDraftWindow(movingPaneDraft: false) }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+            Button("Open Draft in Window") { openDraftWindow(movingPaneDraft: true) }
+                .keyboardShortcut("o", modifiers: [.command, .option])
         }
 
         CommandGroup(after: .newItem) {
@@ -90,6 +104,11 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("d", modifiers: [.command, .option])
             .disabled(appState.selectedTab == .drafts)
+            Divider()
+            ForEach(AppState.LayoutPreset.allCases) { preset in
+                Button(preset.title) { appState.apply(preset) }
+                    .keyboardShortcut(preset.key, modifiers: [.command, .option])
+            }
             Divider()
             textSizeCommands
         }

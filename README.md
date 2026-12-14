@@ -12,6 +12,10 @@ with a copy on Railway that the Mac syncs to and that serves the web app.
 - **Library:** articles promoted from DataPoints (`/v1/ingest/items`, idempotent on
   `source + source_ref`), with their summaries, key points, and newsletter briefs. Items can
   be refreshed from DataPoints, re-fetched, summarized, archived, and deleted.
+- **Draft windows:** File > New Draft Window (⇧⌘N) and Open Draft in Window (⌥⌘O) put a draft in a window
+  of its own, one window per draft, which macOS can tile beside the reader in this app or in DataPoints. The
+  Draft pane lets go of a draft when its window opens. View > Reading, Quoting and Writing Layout (⌥⌘1 to ⌥⌘3)
+  arrange the main window: sidebar and reading, reading beside the draft, the draft alone.
 - **Quotes from DataPoints:** DataPoints' Quote to Draft opens a `composer://quote?text=…&url=…&title=…&item=…`
   link. The Mac app appends the passage to the current draft as a blockquote with its citation (a new
   draft when none is open) and records the article as a source once it is in the library. A selection dragged from DataPoints onto a

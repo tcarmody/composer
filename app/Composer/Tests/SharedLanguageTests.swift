@@ -91,4 +91,12 @@ struct SharedLanguageTests {
         #expect(FaviconView.iconURL(forPage: "file:///etc/hosts") == nil)
         #expect(FaviconView.iconURL(forPage: nil) == nil)
     }
+
+    @Test("composer://draft asks for the draft window")
+    func recognisesDraftWindowLinks() throws {
+        func link(_ string: String) throws -> URL { try #require(URL(string: string)) }
+        #expect(AppState.isDraftWindowLink(try link("composer://draft")))
+        #expect(!AppState.isDraftWindowLink(try link("composer://item/abc")))
+        #expect(!AppState.isDraftWindowLink(try link("https://draft")))
+    }
 }
