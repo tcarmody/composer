@@ -114,8 +114,8 @@ checks it gets: the menu beside Draft/Final sets it, and a draft compiled from a
 starts with the collection's (set in the collection's header). A new draft has none, and a
 draft without one isn't checked: nothing is read against The Batch's guide by default. Other
 has no house style, so no style checks. The Batch and Data Points can be checked; Data Points
-reads its own guide (`~/Documents/DL.AI Data Points Style Guide.md`) over The Batch's, and a
-machine without that file refuses Data Points drafts rather than check them half way. Andrew's
+reads its own guide (`DL.AI Data Points Style Guide.md` in the style tool's `guides/`) over
+The Batch's, and a machine without that file refuses Data Points drafts rather than check them half way. Andrew's
 letter is refused, with a note, until its guide is written (see the style tool's `PLANS.md`). The publication syncs with the draft. Changing it closes the
 open check; the next one reads against the new guide. The Rules view's figures are The Batch's
 (`/style/rules/stats?publication=`).
@@ -127,8 +127,12 @@ picks that check up where you left it; **Check again** starts over. A kept check
 edited since is shown as out of date and can't be applied. If a restart caught the reading
 passes mid-read, the check says they were interrupted.
 
-**The guides are backed up to the cloud.** The guides live in `~/Documents` on the Mac. The
-local instance's sync worker looks at them every minute (`SYNC_GUIDE_INTERVAL`) and sends any
+**The guides live in the style repository**, in `vendor/style/guides/`, and the checker reads
+them there first, on the Mac and in the cloud alike (the Docker image copies the submodule). A
+revised guide is committed in the style repo and reaches Composer when the submodule is bumped.
+`~/Documents` is read only for a guide the repository doesn't carry.
+
+**The guides are also backed up to the cloud.** The local instance's sync worker looks at them every minute (`SYNC_GUIDE_INTERVAL`) and sends any
 whose content the cloud doesn't have to `PUT /v1/sync/guides/{name}`, guarded like the rest of
 sync by `X-Ingest-Key`. The cloud keeps each one on its volume (`/data/style/guides/`), where its
 own style checks find it, so they read the same guides as the Mac's. Only the file names the

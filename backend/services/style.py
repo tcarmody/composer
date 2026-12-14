@@ -514,10 +514,11 @@ def summary(draft) -> dict:
 
 # -- the guides, backed up to the cloud --------------------------------------------------------
 #
-# The guides live in ~/Documents on the Mac. The local instance's sync sends each one to the
-# cloud whenever it changes (services/sync.push_guides), and the cloud keeps it on its volume,
-# where the checker looks for it by name (batchstyle guide.store). So the cloud has a copy of
-# every guide, and its own style checks read the same guides as the Mac's.
+# The guides live in the style repository (vendor/style/guides/), which the checker reads first
+# on the Mac and in the cloud alike; ~/Documents is a fallback. The local instance's sync still
+# sends each guide it reads to the cloud whenever it changes (services/sync.push_guides), and the
+# cloud keeps it on its volume, where the checker looks for it by name (batchstyle guide.store)
+# when the repository has no copy.
 
 
 def _digest(content: bytes) -> str:
