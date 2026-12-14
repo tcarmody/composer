@@ -21,7 +21,7 @@ settings:
 packages:
   DatapointsCommon:
     url: https://github.com/tcarmody/datapoints-common
-    branch: claude/project-thread-nap8j0
+    from: 0.5.0
 
 targets:
   Composer:
