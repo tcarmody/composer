@@ -16,7 +16,16 @@ import {
   type StylePlans,
   type StyleReading,
 } from '../lib/api'
-import { PROOF_KIND_LABELS, proofKey, proofread, type ProofIssue } from '../lib/proofread'
+import {
+  ignoredWords,
+  ignoreWord,
+  loadSpeller,
+  PROOF_KIND_LABELS,
+  proofKey,
+  proofread,
+  type ProofIssue,
+  type Speller,
+} from '../lib/proofread'
 import { useReadOnly } from '../lib/readOnly'
 import { cn } from '../lib/utils'
 
@@ -487,12 +496,38 @@ function ProofBlock({
   onReplace: (start: number, end: number, text: string, expected: string) => void
 }) {
   const [ignored, setIgnored] = useState<Set<string>>(() => new Set())
+  const [words, setWords] = useState<Set<string>>(ignoredWords)
+  const [dict, setDict] = useState<Speller | null>(null)
+  const [dictError, setDictError] = useState(false)
+  useEffect(() => {
+    let live = true
+    loadSpeller().then(
+      (d) => live && setDict(d),
+      () => live && setDictError(true)
+    )
+    return () => {
+      live = false
+    }
+  }, [])
+  // Spelling suggestions take a moment on a long draft, so wait for typing to pause.
+  const [settled, setSettled] = useState(body)
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(body), 400)
+    return () => clearTimeout(t)
+  }, [body])
   const issues = useMemo(
-    () => proofread(body).filter((i) => !ignored.has(proofKey(i))),
-    [body, ignored]
+    () => proofread(settled, dict, words).filter((i) => !ignored.has(proofKey(i))),
+    [settled, dict, words, ignored]
   )
-  const ignore = (issue: ProofIssue) =>
-    setIgnored((prev) => new Set(prev).add(proofKey(issue)))
+  // A spelling is ignored everywhere, in every draft; anything else only here.
+  const ignore = (issue: ProofIssue) => {
+    if (issue.kind === 'spelling') {
+      ignoreWord(issue.found)
+      setWords(ignoredWords())
+    } else {
+      setIgnored((prev) => new Set(prev).add(proofKey(issue)))
+    }
+  }
 
   return (
     <details open className="text-sm">
@@ -501,15 +536,18 @@ function ProofBlock({
       </summary>
       <div className="space-y-1 pt-1">
         <div className="text-xs text-muted-foreground">
-          Doubled words, stray spaces and doubled punctuation. Your browser underlines typos in
-          the draft.
+          {dictError
+            ? "Typos, doubled words, stray spaces and doubled punctuation. The dictionary didn't load, so spelling isn't checked."
+            : dict
+              ? 'Typos, doubled words, stray spaces and doubled punctuation.'
+              : 'Doubled words, stray spaces and doubled punctuation. Loading the dictionary…'}
         </div>
         {issues.length === 0 && <div className="text-xs text-muted-foreground">Nothing found.</div>}
         {issues.map((issue) => (
           <ProofRow
             key={`${issue.kind}:${issue.start}:${issue.end}`}
             issue={issue}
-            context={contextOf(body, issue)}
+            context={contextOf(settled, issue)}
             readOnly={readOnly}
             onShow={() => onLocate(issue.start, issue.end - issue.start)}
             onFix={() => onReplace(issue.start, issue.end, issue.suggestion ?? '', issue.found)}
