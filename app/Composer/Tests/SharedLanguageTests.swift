@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+import AppKit
+import DPUI
 
 @testable import Composer
 
@@ -98,5 +100,23 @@ struct SharedLanguageTests {
         #expect(AppState.isDraftWindowLink(try link("composer://draft")))
         #expect(!AppState.isDraftWindowLink(try link("composer://item/abc")))
         #expect(!AppState.isDraftWindowLink(try link("https://draft")))
+    }
+}
+
+// Reading faces bundled in DPUI (BLUESKY.md item 14).
+@Suite struct ReadingFaceTests {
+    @Test func bundledFacesResolveToTheirFamily() {
+        #expect(BundledFont.registerAll())
+        for face in [AppTypeface.ebGaramond, .courierPrime] {
+            #expect(face.nsFont(size: 14).familyName == face.fontFamily)
+        }
+        #expect(AppTypeface(rawValue: "courierPrime") == .courierPrime)
+    }
+
+    @Test func boldDraftHeadingsStayInTheFace() {
+        BundledFont.registerAll()
+        let heading = AppTypeface.courierPrime.nsFont(size: 21, weight: .semibold)
+        #expect(heading.familyName == "Courier Prime")
+        #expect(NSFontManager.shared.traits(of: heading).contains(.boldFontMask))
     }
 }
