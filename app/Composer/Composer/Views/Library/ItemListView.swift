@@ -140,21 +140,27 @@ private struct ItemRowView: View {
     let density: ListDensity
 
     var body: some View {
+        // The shared row anatomy (datapoints-common docs/UI-LANGUAGE.md):
+        // title, then origin · date with glyphs for what exists, then preview.
         VStack(alignment: .leading, spacing: Spacing.xsmall) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(item.title)
-                    .paneTypeface(size: 13, weight: .medium)
-                    .lineLimit(2)
-                Spacer(minLength: 8)
-                Text(BackendDate.shortDate(item.publishedAt ?? item.promotedAt))
-                    .paneFont(.caption2)
-                    .foregroundStyle(.secondary)
+            Text(item.title)
+                .paneTypeface(size: 13, weight: .semibold)
+                .foregroundStyle(item.isArchived ? .secondary : .primary)
+                .lineLimit(2)
+            HStack(spacing: Spacing.xsmall) {
+                Text(item.originLabel).lineLimit(1)
+                Text("·").accessibilityHidden(true)
+                Text(BackendDate.shortDate(item.publishedAt ?? item.promotedAt)).lineLimit(1)
+                Spacer(minLength: Spacing.xsmall)
+                if item.summary?.isEmpty == false {
+                    Image(systemName: "sparkles").help("Summary available")
+                }
+                if item.isArchived {
+                    Image(systemName: "archivebox").help("Archived")
+                }
             }
-            if let author = item.author, !author.isEmpty {
-                Text(author)
-                    .paneFont(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            .paneFont(.caption)
+            .foregroundStyle(.secondary)
             if density.showSummaryPreview, let summary = item.summary, !summary.isEmpty {
                 Text(summary)
                     .paneFont(.caption)
@@ -168,8 +174,9 @@ private struct ItemRowView: View {
     }
 
     private var accessibilityDescription: String {
-        var parts: [String] = [item.title]
-        if let author = item.author, !author.isEmpty { parts.append(author) }
+        var parts: [String] = [item.title, item.originLabel,
+                               BackendDate.shortDate(item.publishedAt ?? item.promotedAt)]
+        if item.summary?.isEmpty == false { parts.append("summary available") }
         if item.isArchived { parts.append("archived") }
         return parts.joined(separator: ", ")
     }

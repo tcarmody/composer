@@ -8,6 +8,7 @@ struct ComposerApp: App {
         WindowGroup {
             themed(MainView().trackFocusedFontPane())
                 .frame(minWidth: 900, minHeight: 600)
+                .onOpenURL { url in appState.open(link: url) }
         }
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified)

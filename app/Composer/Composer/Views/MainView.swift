@@ -4,6 +4,7 @@ struct MainView: View {
     @EnvironmentObject private var app: AppState
     @Environment(\.colorScheme) private var scheme
     @AppStorage("draftPanelWidth") private var draftPanelWidth: Double = 420
+    @AppStorage("modeSidebarWidth") private var sidebarWidth: Double = 210
 
     private var panelVisible: Bool {
         app.isDraftPanelVisible && app.selectedTab != .drafts
@@ -65,6 +66,18 @@ struct MainView: View {
 
     private var mainSplit: some View {
         HSplitView {
+            if app.isModeSidebarVisible {
+                ModeSidebar()
+                    .frame(maxHeight: .infinity)
+                    .frame(minWidth: 180, idealWidth: sidebarWidth, maxWidth: 300)
+                    .background(
+                        GeometryReader { geo in
+                            Color.clear.onChange(of: geo.size.width) { _, newValue in
+                                if newValue > 0 { sidebarWidth = newValue }
+                            }
+                        }
+                    )
+            }
             NavigationStack {
                 Group {
                     switch app.selectedTab {
@@ -81,18 +94,23 @@ struct MainView: View {
                     }
                 }
                 .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        Picker("Mode", selection: $app.selectedTab) {
-                            ForEach(NavTab.allCases) { tab in
-                                Label(tab.rawValue, systemImage: tab.systemImage).tag(tab)
-                            }
+                    ToolbarItem(placement: .navigation) {
+                        Button {
+                            app.toggleModeSidebar()
+                        } label: {
+                            Label(
+                                app.isModeSidebarVisible ? "Hide Sidebar" : "Show Sidebar",
+                                systemImage: "sidebar.squares.left"
+                            )
                         }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .accessibilityLabel("Mode")
+                        .help(app.isModeSidebarVisible ? "Hide Sidebar (⌃⌥⌘S)" : "Show Sidebar (⌃⌥⌘S)")
+                        .accessibilityLabel(app.isModeSidebarVisible ? "Hide Sidebar" : "Show Sidebar")
                     }
-                    ToolbarItem(placement: .primaryAction) {
-                        HealthBadge(status: app.health)
+                    if !app.isModeSidebarVisible {
+                        // With the sidebar hidden, health still needs a home.
+                        ToolbarItem(placement: .primaryAction) {
+                            HealthBadge(status: app.health)
+                        }
                     }
                     if app.selectedTab != .drafts && !app.isDraftPanelVisible {
                         ToolbarItem(placement: .primaryAction) {
