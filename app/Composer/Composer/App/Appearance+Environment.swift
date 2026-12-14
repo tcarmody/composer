@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import DPUI
 
 // Appearance tokens reach every surface through the environment instead of
 // each view reaching into AppState for `app.theme` / `app.typeface`. MainView
@@ -145,13 +146,7 @@ extension AppTheme {
     /// Dark palettes have to switch the whole control stack, not just the
     /// backgrounds we paint — otherwise system label, selection, and control
     /// colors resolve against the wrong appearance and lists go unreadable.
-    var colorScheme: ColorScheme? {
-        switch self {
-        case .auto: return nil
-        case .manuscript, .forest, .ocean: return .light
-        case .noir, .ember, .midnight: return .dark
-        }
-    }
+    var colorScheme: ColorScheme? { palette.colorScheme }
 
     /// Applied to `NSApp` rather than through `preferredColorScheme`, because
     /// a scene modifier only reaches its own scene: Settings, panels, and
@@ -167,61 +162,13 @@ extension AppTheme {
     }
 }
 
-// MARK: - Spacing
+// MARK: - Spacing and status tones
 
-/// A 4pt spacing grid. The app had fourteen distinct padding values, most of
-/// them within two points of each other, which reads as drift rather than
-/// intent. Reach for a step here instead of a literal.
-///
-/// `tight` is the one deliberate half-step: control interiors — badge and
-/// capsule padding — where 4pt is visibly too much. `0` stays a literal,
-/// because it means "no gap", not "the smallest gap".
-enum Spacing {
-    static let tight: CGFloat = 2
-    static let xsmall: CGFloat = 4
-    static let small: CGFloat = 8
-    static let medium: CGFloat = 12
-    static let large: CGFloat = 16
-    static let xlarge: CGFloat = 20
-    static let xxlarge: CGFloat = 24
-    static let xxxlarge: CGFloat = 32
-}
-
-// MARK: - Status tones
-
-/// Semantic tones for badges, verdicts, and error banners. Views ask for a
-/// tone rather than naming a color, because the wash behind one has to be
-/// tuned per appearance: an 18% green that reads as a soft tint on white all
-/// but disappears against a dark palette like Noir or Midnight.
-///
-/// Reads `\.colorScheme`, which the theme drives via `AppTheme.colorScheme`,
-/// so a dark palette gets the dark treatment even under a light system.
-enum StatusTone {
-    case positive
-    case caution
-    case negative
-    case neutral
-
-    /// Full-strength color for glyphs and text.
-    var accent: Color {
-        switch self {
-        case .positive: return .green
-        case .caution: return .orange
-        case .negative: return .red
-        case .neutral: return .secondary
-        }
-    }
-
-    /// Background wash behind a badge or banner.
-    func fill(_ scheme: ColorScheme) -> Color {
-        accent.opacity(scheme == .dark ? 0.30 : 0.18)
-    }
-
-    /// Hairline around a card or row.
-    func border(_ scheme: ColorScheme) -> Color {
-        accent.opacity(scheme == .dark ? 0.55 : 0.38)
-    }
-}
+// `Spacing` (a 4pt grid, with `tight` as the one half-step for control
+// interiors) and `StatusTone` (accent, wash and hairline per appearance) live
+// in DPUI (datapoints-common), shared with DataPoints. Tones read
+// `\.colorScheme`, which the theme drives via `AppTheme.colorScheme`, so a
+// dark palette gets the dark treatment even under a light system.
 
 // MARK: - Type roles
 

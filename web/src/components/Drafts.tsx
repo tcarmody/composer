@@ -10,7 +10,7 @@ interface Props {
 
 export function Drafts({ selectedId, onSelect, focusRequest, onOpenItem }: Props) {
   return (
-    <div className="flex h-[calc(100vh-65px)]">
+    <div className="flex h-screen">
       <aside className="w-[320px] border-r flex flex-col">
         <DraftsList selectedId={selectedId} onSelect={onSelect} />
       </aside>

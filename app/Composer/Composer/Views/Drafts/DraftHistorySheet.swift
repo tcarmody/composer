@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// A draft's earlier versions, as a snapshot-restore sheet (MACUX.md, "Sheets, panels, alerts"):
 /// the versions down the left, newest first; the chosen one beside the text as it stands now;

@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 struct RichTextToolbar: View {
     let onBold: () -> Void

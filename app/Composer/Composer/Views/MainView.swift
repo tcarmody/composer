@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 struct MainView: View {
     @EnvironmentObject private var app: AppState

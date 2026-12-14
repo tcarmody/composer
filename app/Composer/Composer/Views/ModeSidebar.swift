@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 /// The left-hand source list: Composer's modes, grouped the way DataPoints
 /// groups its sidebar, with backend health in the footer where DataPoints

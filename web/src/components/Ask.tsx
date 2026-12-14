@@ -174,7 +174,7 @@ export function Ask() {
   }, [])
 
   return (
-    <div className="flex h-[calc(100vh-65px)]">
+    <div className="flex h-screen">
       <section className="flex-1 min-w-0 flex flex-col">
         <AskTranscript
           turns={turns}

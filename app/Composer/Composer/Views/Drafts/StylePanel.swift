@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import DPUI
 
 /// The style check beside the draft: The Batch style checker's fixes and flags, decided one by
 /// one, then applied to the draft in one step. See DraftsModel+Style.swift for what each action

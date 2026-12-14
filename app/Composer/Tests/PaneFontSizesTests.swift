@@ -4,6 +4,7 @@ import SwiftUI
 import Testing
 
 @testable import Composer
+import DPUI
 
 /// A throwaway defaults domain, so the tests never touch the app's own.
 private func scratchDefaults() -> UserDefaults {

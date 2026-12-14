@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 struct ItemDetailView: View {
     @ObservedObject var model: LibraryModel
@@ -112,70 +113,28 @@ struct ItemDetailView: View {
                         }
                     }
                 }
+                actionFooter(item)
             }
             .padding(Spacing.xxlarge)
             .frame(maxWidth: 760, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .paneTypeface(size: 14)
+        .toolbar { itemToolbar(item) }
     }
 
     @ViewBuilder
     private func header(_ item: Item) -> some View {
         VStack(alignment: .leading, spacing: Spacing.small) {
-            HStack {
-                // Source in the accent, as in DataPoints' reader header
-                // (datapoints-common docs/UI-LANGUAGE.md).
-                Text(sourceLine(item))
-                    .paneFont(.caption, weight: .semibold)
-                    .foregroundStyle(.tint)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .help(verboseSourceLine(item))
-                Spacer(minLength: 8)
-                if item.source == "datapoints" {
-                    actionButton(
-                        title: "Refresh",
-                        runningTitle: "Refreshing…",
-                        systemImage: "arrow.clockwise",
-                        isRunning: model.isRefreshing,
-                        help: "Re-fetch latest content from DataPoints"
-                    ) {
-                        model.refreshFromSource(item)
-                    }
-                }
-                if let url = item.url, !url.isEmpty {
-                    actionButton(
-                        title: "Fetch full text",
-                        runningTitle: "Fetching…",
-                        systemImage: "doc.text.magnifyingglass",
-                        isRunning: model.isFetchingContent,
-                        help: "Fetch the original article and replace the full text"
-                    ) {
-                        model.fetchContent(item)
-                    }
-                }
-                if let content = item.content, !content.isEmpty {
-                    actionButton(
-                        title: "Summarize",
-                        runningTitle: "Summarizing…",
-                        systemImage: "sparkles",
-                        isRunning: model.isSummarizing,
-                        help: "Generate a fresh summary and key points"
-                    ) {
-                        model.summarize(item)
-                    }
-                }
-                Button(item.isArchived ? "Unarchive" : "Archive") {
-                    model.toggleArchive(item)
-                }
-                .disabled(model.runningAction != nil)
-                Button("Delete…", role: .destructive) {
-                    pendingDelete = item
-                    showDeleteConfirm = true
-                }
-                .disabled(model.runningAction != nil)
-            }
+            // Source in the accent, as in DataPoints' reader header
+            // (datapoints-common docs/UI-LANGUAGE.md). The actions that used
+            // to share this row are in the toolbar and the Actions footer.
+            Text(sourceLine(item))
+                .paneFont(.caption, weight: .semibold)
+                .foregroundStyle(.tint)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(verboseSourceLine(item))
             Text(item.title)
                 .paneFont(.title2).bold()
             HStack(spacing: Spacing.small) {
@@ -203,27 +162,121 @@ struct ItemDetailView: View {
         }
     }
 
+    // MARK: - Actions
+
+    /// One item action, described once and rendered by both the toolbar and
+    /// the end-of-item footer, the way DataPoints' ReaderAction feeds every
+    /// surface, so the two can't drift.
+    private struct DetailAction: Identifiable {
+        let id: String
+        let title: String
+        let runningTitle: String
+        let systemImage: String
+        let isRunning: Bool
+        let help: String
+        var role: ButtonRole? = nil
+        let perform: () -> Void
+    }
+
+    private func actions(for item: Item) -> [DetailAction] {
+        var list: [DetailAction] = []
+        if let content = item.content, !content.isEmpty {
+            list.append(DetailAction(
+                id: "summarize", title: "Summarize", runningTitle: "Summarizing…",
+                systemImage: "sparkles", isRunning: model.isSummarizing,
+                help: "Generate a fresh summary and key points"
+            ) { model.summarize(item) })
+        }
+        if let url = item.url, !url.isEmpty {
+            list.append(DetailAction(
+                id: "fetch", title: "Fetch Full Text", runningTitle: "Fetching…",
+                systemImage: "doc.text.magnifyingglass", isRunning: model.isFetchingContent,
+                help: "Fetch the original article and replace the full text"
+            ) { model.fetchContent(item) })
+        }
+        if item.source == "datapoints" {
+            list.append(DetailAction(
+                id: "refresh", title: "Refresh from DataPoints", runningTitle: "Refreshing…",
+                systemImage: "arrow.clockwise", isRunning: model.isRefreshing,
+                help: "Re-fetch latest content from DataPoints"
+            ) { model.refreshFromSource(item) })
+        }
+        list.append(DetailAction(
+            id: "archive", title: item.isArchived ? "Unarchive" : "Archive", runningTitle: "",
+            systemImage: item.isArchived ? "tray.and.arrow.up" : "archivebox", isRunning: false,
+            help: item.isArchived ? "Return this item to the library" : "Move this item to Archived"
+        ) { model.toggleArchive(item) })
+        list.append(DetailAction(
+            id: "delete", title: "Delete…", runningTitle: "", systemImage: "trash",
+            isRunning: false, help: "Delete this item permanently", role: .destructive
+        ) {
+            pendingDelete = item
+            showDeleteConfirm = true
+        })
+        return list
+    }
+
     @ViewBuilder
-    private func actionButton(
-        title: String,
-        runningTitle: String,
-        systemImage: String,
-        isRunning: Bool,
-        help: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            if isRunning {
-                HStack(spacing: Spacing.small) {
-                    ProgressView().controlSize(.small)
-                    Text(runningTitle)
+    private func actionLabel(_ action: DetailAction) -> some View {
+        if action.isRunning {
+            HStack(spacing: Spacing.small) {
+                ProgressView().controlSize(.small)
+                Text(action.runningTitle)
+            }
+        } else {
+            Label(action.title, systemImage: action.systemImage)
+        }
+    }
+
+    /// Summarize stays on the toolbar; the rest share one menu, keeping the
+    /// toolbar short (MACUX.md).
+    @ToolbarContentBuilder
+    private func itemToolbar(_ item: Item) -> some ToolbarContent {
+        let all = actions(for: item)
+        ToolbarItemGroup(placement: .primaryAction) {
+            if let summarize = all.first(where: { $0.id == "summarize" }) {
+                Button(action: summarize.perform) { actionLabel(summarize) }
+                    .disabled(model.runningAction != nil)
+                    .help(summarize.help)
+            }
+            Menu {
+                ForEach(all.filter { $0.id != "summarize" }) { action in
+                    if action.role == .destructive { Divider() }
+                    Button(role: action.role, action: action.perform) {
+                        Label(action.title, systemImage: action.systemImage)
+                    }
+                    .disabled(model.runningAction != nil)
                 }
-            } else {
-                Label(title, systemImage: systemImage)
+            } label: {
+                Label("Item Actions", systemImage: "ellipsis.circle")
+            }
+            .help("Item actions")
+            .accessibilityLabel("Item actions")
+        }
+    }
+
+    /// End-of-item actions: finishing the item is when they get used, and
+    /// the cursor is already down here. Scrolls with the text, after a rule,
+    /// as in DataPoints' reader.
+    private func actionFooter(_ item: Item) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.small) {
+            Divider()
+            Text("Actions")
+                .paneFont(.caption, weight: .semibold)
+                .foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: Spacing.small, alignment: .leading)],
+                      alignment: .leading, spacing: Spacing.small) {
+                ForEach(actions(for: item)) { action in
+                    Button(role: action.role, action: action.perform) { actionLabel(action) }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .disabled(model.runningAction != nil)
+                        .help(action.help)
+                }
             }
         }
-        .disabled(model.runningAction != nil)
-        .help(help)
+        .padding(.top, Spacing.small)
     }
 
     /// Eyebrow line: `source · <compact ref>`. Since DataPoints items are now
