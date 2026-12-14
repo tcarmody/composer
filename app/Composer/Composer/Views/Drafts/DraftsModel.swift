@@ -131,6 +131,22 @@ final class DraftsModel: ObservableObject {
         }
     }
 
+    /// "Saved · 1,204 words · 3 sources", for the window subtitle.
+    nonisolated static func statusLine(isDirty: Bool, words: Int, sources: Int) -> String {
+        var parts = [isDirty ? "Unsaved changes" : "Saved"]
+        parts.append(words == 1 ? "1 word" : "\(words.formatted()) words")
+        if sources > 0 { parts.append(sources == 1 ? "1 source" : "\(sources) sources") }
+        return parts.joined(separator: " · ")
+    }
+
+    nonisolated static func wordCount(_ text: String) -> Int {
+        var count = 0
+        text.enumerateSubstrings(in: text.startIndex..., options: [.byWords, .substringNotRequired]) { _, _, _, _ in
+            count += 1
+        }
+        return count
+    }
+
     func select(_ id: String?) {
         autosaveTask?.cancel()
         // A style check belongs to the draft it read.
