@@ -48,7 +48,8 @@ railway link        # in this repo: pick the project and the Composer service
 
 Keep only secrets in `development`. Settings that describe the cloud copy (`PORT`, `DB_PATH`,
 `CORS_ORIGINS`, `READ_ONLY_ENTITIES`, the `DATAPOINTS_*` and `SYNC_*` connection settings,
-every `RAILWAY_*`) are ignored locally even if set there, empty values are skipped, and
+the `AUTH_API_KEY` and `COMPOSER_INGEST_KEY` auth keys, every `RAILWAY_*`) are ignored
+locally even if set there (set the auth keys in `.env` to turn auth on locally), empty values are skipped, and
 anything already in the environment wins over Railway.
 
 When the CLI is missing, logged out or offline, or the environment doesn't exist, the backend

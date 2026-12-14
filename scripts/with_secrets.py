@@ -55,6 +55,11 @@ LOCAL_ONLY = frozenset({
     # Sync runs from the Mac to the cloud, so the cloud's own sync settings don't apply.
     "SYNC_TARGET_URL",
     "SYNC_API_KEY",
+    # Auth keys guard the cloud copy. The Mac's backend listens on loopback and
+    # runs with auth off unless its .env sets them; taking the cloud's would
+    # lock out the Mac app (its Keychain key) and DataPoints' ingest.
+    "AUTH_API_KEY",
+    "COMPOSER_INGEST_KEY",
 })
 
 # Where the Railway CLI lands on a Mac. An app opened from Finder gets a bare
