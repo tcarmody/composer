@@ -12,10 +12,14 @@ struct ComposerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            themed(MainView().trackFocusedFontPane())
-                // The minimum width follows the panes shown (MainView.PaneMinimum).
-                .frame(minHeight: 600)
-                .modifier(ComposerLinkHandler())
+            // ComposerLinkHandler reads AppState from the environment, so it sits
+            // inside themed(...), which provides it; outside, SwiftUI stops the app.
+            themed(
+                MainView().trackFocusedFontPane()
+                    // The minimum width follows the panes shown (MainView.PaneMinimum).
+                    .frame(minHeight: 600)
+                    .modifier(ComposerLinkHandler())
+            )
         }
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified)
