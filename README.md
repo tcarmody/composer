@@ -33,6 +33,29 @@ make web                    # terminal 2: vite on :3001
 
 Open <http://localhost:3001>. The header shows a green dot when the backend is healthy.
 
+### Secrets come from Railway
+
+`make backend` and the Mac app start the backend through `scripts/with_secrets.py`, which
+reads the linked service's variables from a Railway environment named `development`
+(override with `RAILWAY_DEV_ENVIRONMENT`), so API keys and the Google Docs client don't need
+to sit in a local `.env`. It never reads production. Once per machine:
+
+```bash
+brew install railway
+railway login
+railway link        # in this repo: pick the project and the Composer service
+```
+
+Keep only secrets in `development`. Settings that describe the cloud copy (`PORT`, `DB_PATH`,
+`CORS_ORIGINS`, `READ_ONLY_ENTITIES`, the `DATAPOINTS_*` and `SYNC_*` connection settings,
+every `RAILWAY_*`) are ignored locally even if set there, empty values are skipped, and
+anything already in the environment wins over Railway.
+
+When the CLI is missing, logged out or offline, or the environment doesn't exist, the backend
+logs `[secrets] WARNING: Railway unavailable, using .env` with the reason (the Mac app shows
+it in the backend log) and starts on `.env` alone. `make backend-dotenv` (or
+`SECRETS_SOURCE=dotenv`) skips Railway on purpose.
+
 ## Mac app
 
 Builds from the command line with SwiftPM (no xcodegen) using
@@ -264,8 +287,10 @@ To set it up, in the Google Cloud project behind DataPoints' Google sign-in:
 3. On the **OAuth consent screen**, add the `drive.file` scope. While the app is in testing,
    add the account you'll send from as a test user. A work account's Google Workspace admin
    may also have to allow the app.
-4. Put the client's id and secret in Composer's `.env` as `GOOGLE_OAUTH_CLIENT_ID` and
-   `GOOGLE_OAUTH_CLIENT_SECRET`, and restart Composer.
+4. Put the client's id and secret in Railway's `development` environment for the Composer
+   service (or in Composer's `.env`) as `GOOGLE_OAUTH_CLIENT_ID` and
+   `GOOGLE_OAUTH_CLIENT_SECRET`, and restart Composer. A Desktop app client accepts any
+   loopback port, so it needs no redirect URI.
 
 The web app doesn't offer it yet: sign-in returns to the Mac's own backend, so the cloud copy
 leaves these unset.
