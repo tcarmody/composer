@@ -143,6 +143,8 @@ struct RichTextEditorHosted: NSViewRepresentable {
     let commands: RichTextCommandsHolder
     var theme: AppTheme = .auto
     var menuBuilder: ((NSRange) -> [NSMenuItem])? = nil
+    /// A cited quote was dropped or pasted (QuoteAwareTextView).
+    var onCitedQuote: ((String) -> Void)? = nil
 
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = ZoomingScrollView.scrollableTextView()
@@ -161,6 +163,7 @@ struct RichTextEditorHosted: NSViewRepresentable {
         tv.delegate = context.coordinator
         context.coordinator.textView = tv
         commands.store.textView = tv
+        (tv as? QuoteAwareTextView)?.onCitedQuote = onCitedQuote
         applyTheme(to: tv, scroll: scroll)
         context.coordinator.lastTheme = theme
         scroll.magnification = context.environment.paneFontScale
@@ -170,6 +173,7 @@ struct RichTextEditorHosted: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let tv = scroll.documentView as? NSTextView else { return }
         commands.store.textView = tv
+        (tv as? QuoteAwareTextView)?.onCitedQuote = onCitedQuote
         // Zoom rather than resize fonts: the fonts are part of the draft.
         let scale = context.environment.paneFontScale
         if scroll.magnification != scale { scroll.magnification = scale }

@@ -20,6 +20,7 @@ GUARDED = [
     ("POST", "/drafts/d1/append", {"text": "x"}),
     ("POST", "/drafts/d1/google-doc", {}),
     ("POST", "/drafts/d1/revisions/1/restore", None),
+    ("POST", "/drafts/d1/sources", {"url": "https://example.com/a"}),
     ("DELETE", "/drafts/d1/sources/1", None),
     ("POST", "/drafts/d1/style/apply", None),
     ("POST", "/collections", {"name": "x"}),

@@ -30,6 +30,7 @@ from ..schemas import (
     DraftRevisionListResponse,
     DraftRevisionResponse,
     DraftRevisionSummary,
+    DraftSourceAddRequest,
     DraftSourceListResponse,
     DraftSourceResponse,
 )
@@ -184,6 +185,22 @@ async def list_draft_sources(
     rows = drafts.list_sources(draft_id)
     return DraftSourceListResponse(
         sources=[DraftSourceResponse.from_source(s) for s in rows]
+    )
+
+
+@router.post("/{draft_id}/sources", response_model=DraftSourceListResponse, dependencies=[writable("draft")])
+async def add_draft_source(
+    draft_id: str,
+    payload: DraftSourceAddRequest,
+    drafts: DraftsRepository = Depends(get_drafts_repo),
+) -> DraftSourceListResponse:
+    """A cited quote dropped onto the draft joins its Sources, as Quote to Draft
+    does. Answers with the draft's sources either way."""
+    if drafts.get(draft_id) is None:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    drafts.add_source_by_url(draft_id, url=payload.url, excerpt=payload.excerpt)
+    return DraftSourceListResponse(
+        sources=[DraftSourceResponse.from_source(s) for s in drafts.list_sources(draft_id)]
     )
 
 

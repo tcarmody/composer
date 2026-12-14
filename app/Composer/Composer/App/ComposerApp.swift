@@ -13,7 +13,8 @@ struct ComposerApp: App {
     var body: some Scene {
         WindowGroup {
             themed(MainView().trackFocusedFontPane())
-                .frame(minWidth: 900, minHeight: 600)
+                // The minimum width follows the panes shown (MainView.PaneMinimum).
+                .frame(minHeight: 600)
                 .modifier(ComposerLinkHandler())
         }
         .windowStyle(.titleBar)
@@ -65,11 +66,21 @@ private struct ComposerLinkHandler: ViewModifier {
     @Environment(\.openWindow) private var openWindow
 
     func body(content: Content) -> some View {
-        content.onOpenURL { url in
+        content
+        .onChange(of: appState.draftWindowToSurface) { _, id in
+            guard let id else { return }
+            appState.draftWindowToSurface = nil
+            // Opening a draft that has a window brings that window forward.
+            openWindow(id: DraftWindowView.sceneID, value: id)
+        }
+        .onOpenURL { url in
             if AppState.isDraftWindowLink(url) {
                 Task {
                     guard let id = await appState.draftIDForDraftWindowLink() else { return }
                     openWindow(id: DraftWindowView.sceneID, value: id)
+                    // DataPoints' Quoting and Writing layouts tile the two
+                    // apps: it takes the left of the screen, the draft the rest.
+                    if let share = WindowLayout.share(for: url) { appState.tile(draftWindow: id, share: share) }
                 }
             } else {
                 appState.open(link: url)

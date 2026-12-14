@@ -236,7 +236,8 @@ struct DraftEditorView: View {
                     attributed: $model.editorAttributed,
                     commands: commands,
                     theme: app.theme,
-                    menuBuilder: factCheckMenuItems
+                    menuBuilder: factCheckMenuItems,
+                    onCitedQuote: { model.addSource(fromCitedQuote: $0) }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -269,7 +270,10 @@ struct DraftEditorView: View {
                     .fontPane(.sidePanel)
             }
         }
-        .navigationSubtitle(isCompact ? "" : (model.isDirty ? "Unsaved changes" : ""))
+        // The window says which draft this is and its state (BLUESKY.md, "A toolbar of
+        // verbs"): title the draft's name, subtitle saved state, words and sources.
+        // The draft panel is compact and leaves the window to its section.
+        .modifier(DraftWindowTitle(model: model, isEnabled: !isCompact))
     }
 
     private var isFactCheckIdle: Bool {
@@ -927,5 +931,24 @@ private struct AssistChangedFactsView: View {
         .padding(Spacing.medium)
         .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The draft's name as the window title and its state as the subtitle.
+private struct DraftWindowTitle: ViewModifier {
+    @ObservedObject var model: DraftsModel
+    let isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        if isEnabled, case .editing = model.editorState {
+            content
+                .navigationTitle(model.titleDraft.isEmpty ? "Untitled Draft" : model.titleDraft)
+                .navigationSubtitle(DraftsModel.statusLine(
+                    isDirty: model.isDirty,
+                    words: DraftsModel.wordCount(model.editorAttributed.string),
+                    sources: model.sources.count))
+        } else {
+            content
+        }
     }
 }
