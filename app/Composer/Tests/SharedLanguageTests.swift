@@ -48,7 +48,8 @@ struct SharedLanguageTests {
             URLQueryItem(name: "title", value: "A Title"),
             URLQueryItem(name: "item", value: "cmp-item-abc"),
         ]
-        let quote = try #require(QuoteLink(url: try #require(parts.url)))
+        let link = try #require(parts.url)
+        let quote = try #require(QuoteLink(url: link))
         #expect(quote.text == "First line.\nSecond & third?")
         #expect(quote.source.url == "https://www.example.com/a?b=1&c=2")
         #expect(quote.source.title == "A Title")
@@ -60,13 +61,16 @@ struct SharedLanguageTests {
 
     @Test("A quote link needs text, and cites only web links")
     func rejectsBadQuoteLinks() throws {
-        #expect(QuoteLink(url: try #require(URL(string: "composer://quote"))) == nil)
-        #expect(QuoteLink(url: try #require(URL(string: "composer://quote?text=%20"))) == nil)
-        #expect(QuoteLink(url: try #require(URL(string: "composer://item/abc?text=x"))) == nil)
-        let local = try #require(QuoteLink(url: try #require(URL(string: "composer://quote?text=x&url=file:///etc/hosts"))))
+        func link(_ string: String) throws -> URL { try #require(URL(string: string)) }
+        #expect(QuoteLink(url: try link("composer://quote")) == nil)
+        #expect(QuoteLink(url: try link("composer://quote?text=%20")) == nil)
+        #expect(QuoteLink(url: try link("composer://item/abc?text=x")) == nil)
+        let localURL = try link("composer://quote?text=x&url=file:///etc/hosts")
+        let local = try #require(QuoteLink(url: localURL))
         #expect(local.source.url == nil)
         let long = String(repeating: "a", count: QuoteLink.maxLength + 50)
-        let cut = try #require(QuoteLink(url: try #require(URL(string: "composer://quote?text=\(long)"))))
+        let longURL = try link("composer://quote?text=\(long)")
+        let cut = try #require(QuoteLink(url: longURL))
         #expect(cut.text.count == QuoteLink.maxLength)
     }
 }
