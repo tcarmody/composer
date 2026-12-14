@@ -26,6 +26,18 @@ from backend.services import llm
 
 
 @pytest.fixture(autouse=True)
+def no_committed_guides(tmp_path, monkeypatch):
+    """The style checker reads the guides committed in vendor/style/guides/ first. A test that
+    wants a guide supplies its own, so each test gets an empty guides folder instead."""
+    from batchstyle import guide
+
+    folder = tmp_path / "committed-guides"
+    folder.mkdir()
+    monkeypatch.setattr(guide, "REPO_GUIDES_DIR", str(folder))
+    monkeypatch.setattr(guide, "_default", None)
+
+
+@pytest.fixture(autouse=True)
 def no_exa(monkeypatch):
     """A developer's own Exa key must never send a test's claims to Exa."""
     monkeypatch.delenv("EXA_API_KEY", raising=False)
