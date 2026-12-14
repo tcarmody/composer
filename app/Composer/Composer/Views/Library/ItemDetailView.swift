@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 struct ItemDetailView: View {
     @ObservedObject var model: LibraryModel

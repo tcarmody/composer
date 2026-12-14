@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 struct HealthBadge: View {
     let status: HealthStatus

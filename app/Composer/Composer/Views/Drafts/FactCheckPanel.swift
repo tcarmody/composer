@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import DPUI
 
 struct FactCheckPanel: View {
     @ObservedObject var model: DraftsModel

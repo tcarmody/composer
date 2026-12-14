@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 struct CollectionDetailView: View {
     @ObservedObject var model: CollectionsModel

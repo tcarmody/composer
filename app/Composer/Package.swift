@@ -8,9 +8,15 @@ import PackageDescription
 let package = Package(
     name: "Composer",
     platforms: [.macOS(.v14)],
+    dependencies: [
+        // DPUI: the UI tokens shared with DataPoints (spacing, status tones,
+        // list density, theme palettes, text scale steps).
+        .package(url: "https://github.com/tcarmody/datapoints-common", branch: "claude/project-thread-nap8j0"),
+    ],
     targets: [
         .executableTarget(
             name: "Composer",
+            dependencies: [.product(name: "DPUI", package: "datapoints-common")],
             path: "Composer",
             exclude: [
                 "Info.plist",
@@ -27,7 +33,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ComposerTests",
-            dependencies: ["Composer"],
+            dependencies: ["Composer", .product(name: "DPUI", package: "datapoints-common")],
             path: "Tests",
             swiftSettings: [
                 .swiftLanguageMode(.v5),

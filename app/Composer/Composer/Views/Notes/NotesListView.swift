@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 struct NotesListView: View {
     @ObservedObject var model: NotesModel

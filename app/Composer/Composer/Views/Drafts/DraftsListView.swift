@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 struct DraftsListView: View {
     @ObservedObject var model: DraftsModel

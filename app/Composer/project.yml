@@ -17,6 +17,12 @@ settings:
     DEVELOPMENT_TEAM: ""
     DEAD_CODE_STRIPPING: YES
 
+# DPUI: the UI tokens shared with DataPoints. Keep in step with Package.swift.
+packages:
+  DatapointsCommon:
+    url: https://github.com/tcarmody/datapoints-common
+    branch: claude/project-thread-nap8j0
+
 targets:
   Composer:
     type: application
@@ -24,6 +30,9 @@ targets:
     deploymentTarget: "14.0"
     sources:
       - path: Composer
+    dependencies:
+      - package: DatapointsCommon
+        product: DPUI
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tcarmody.composer
@@ -57,6 +66,8 @@ targets:
       - path: Tests
     dependencies:
       - target: Composer
+      - package: DatapointsCommon
+        product: DPUI
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tcarmody.composer.tests

@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
+import DPUI
 
 struct DraftEditorView: View {
     @ObservedObject var model: DraftsModel

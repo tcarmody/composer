@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 struct AskTranscriptView: View {
     @ObservedObject var model: AskModel

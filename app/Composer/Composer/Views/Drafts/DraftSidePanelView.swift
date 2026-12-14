@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 struct DraftSidePanelView: View {
     @ObservedObject var model: DraftsModel

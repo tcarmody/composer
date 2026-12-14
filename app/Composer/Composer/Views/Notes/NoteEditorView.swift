@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import DPUI
 
 struct NoteEditorView: View {
     @ObservedObject var model: NotesModel
