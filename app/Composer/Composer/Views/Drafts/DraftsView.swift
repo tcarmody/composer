@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 struct DraftsView: View {
     @EnvironmentObject private var app: AppState
@@ -10,6 +11,7 @@ struct DraftsView: View {
         NavigationSplitView {
             DraftsListView(model: model)
                 .fontPane(.list)
+                .rememberSplitLayout("Composer.drafts")
                 .navigationSplitViewColumnWidth(min: 260, ideal: 300)
         } detail: {
             DraftEditorView(model: model)

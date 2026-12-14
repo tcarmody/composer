@@ -354,3 +354,53 @@ def test_factcheck_final_text_joins_cited_blocks_after_last_tool():
         B(type="text", text='"explanation": "cited"}'),
     ]
     assert factcheck._final_text(content) == '{"verdict": "supported", "explanation": "cited"}'
+
+
+# The error Tim saw: a verbatim quote with an unescaped quotation mark breaks the JSON
+MALFORMED_VERDICT = (
+    '{"verdict": "supported", "explanation": "The docs say "WAL arrived in 3.7.0".", '
+    '"sources": [{"title": "SQLite WAL", "url": "https://sqlite.org/wal.html"}]}'
+)
+
+
+async def test_factcheck_extraction_asks_for_structured_output(fake_llm):
+    fake_llm.messages = [
+        message('{"claims": []}'),
+    ]
+    await _factcheck()
+    extract = fake_llm.calls[0]
+    assert extract["output_config"]["format"]["type"] == "json_schema"
+    assert extract["output_config"]["format"]["schema"] is factcheck.EXTRACT_SCHEMA
+    assert extract["max_tokens"] == factcheck.EXTRACT_MAX_TOKENS >= 4096
+
+
+async def test_factcheck_repairs_a_malformed_verdict(fake_llm):
+    fake_llm.messages = [
+        message('{"claims": [{"claim": "SQLite added WAL mode in 2010", "kind": "date"}]}'),
+        message("Searching.", MALFORMED_VERDICT),
+        message(json.dumps({
+            "verdict": "supported", "explanation": 'The docs say "WAL arrived in 3.7.0".',
+            "suggested_correction": None,
+            "sources": [{"title": "SQLite WAL", "url": "https://sqlite.org/wal.html", "snippet": ""}],
+        })),
+    ]
+    events = await _factcheck()
+    assert [type(e).__name__ for e in events] == ["ExtractedEvent", "VerdictEvent", "DoneEvent"]
+    assert events[1].verdict == "supported"
+    assert events[1].sources[0].url == "https://sqlite.org/wal.html"
+
+    repair = fake_llm.calls[2]
+    assert repair["model"] == factcheck.REPAIR_MODEL
+    assert "tools" not in repair
+    assert repair["output_config"]["format"]["schema"] is factcheck.VERIFY_SCHEMA
+    assert MALFORMED_VERDICT in repair["messages"][0]["content"]
+
+
+async def test_factcheck_reports_a_cut_off_extraction_plainly(fake_llm):
+    fake_llm.messages = [
+        message('{"claims": [{"claim": "SQLite added WAL mode in 2010", "kind": "da', stop_reason="max_tokens"),
+    ]
+    events = await _factcheck()
+    assert [type(e).__name__ for e in events] == ["ErrorEvent"]
+    assert "ran out of room" in events[0].message
+    assert "JSON" not in events[0].message

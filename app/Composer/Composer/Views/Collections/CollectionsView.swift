@@ -1,4 +1,5 @@
 import SwiftUI
+import DPUI
 
 struct CollectionsView: View {
     @StateObject private var model: CollectionsModel
@@ -12,6 +13,7 @@ struct CollectionsView: View {
         NavigationSplitView {
             CollectionsListView(model: model)
                 .fontPane(.list)
+                .rememberSplitLayout("Composer.collections")
                 .navigationSplitViewColumnWidth(min: 260, ideal: 300)
         } detail: {
             CollectionDetailView(model: model)
