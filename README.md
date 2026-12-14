@@ -16,7 +16,7 @@ with a copy on Railway that the Mac syncs to and that serves the web app.
 - **Draft windows:** File > New Draft Window (⇧⌘N) and Open Draft in Window (⌥⌘O) put a draft in a window
   of its own, one window per draft, which macOS can tile beside the reader in this app or in DataPoints. The
   Draft pane lets go of a draft when its window opens. View > Reading, Quoting and Writing Layout (⌥⌘1 to ⌥⌘3)
-  arrange the main window: sidebar and reading, reading beside the draft, the draft alone. View > Quoting Layout (⌥⌘2) sets the reader and the draft panel to equal widths; DataPoints' Quoting and Writing layouts tile its window beside the draft window (`composer://draft?tile=half` or `twoThirds`).  A draft has one home: choosing a draft that has a window, in the Drafts tab or the draft panel, brings its window forward, and the Drafts list marks it with a window glyph.
+  arrange the main window: sidebar and reading, reading beside the draft, the draft alone. View > Quoting Layout (⌥⌘2) sets the reader and the draft panel to equal widths; DataPoints' Quoting and Writing layouts tile its window beside the draft window (`composer://draft?tile=half` or `twoThirds`). A draft has one home: choosing a draft that has a window, in the Drafts tab or the draft panel, brings its window forward, and the Drafts list marks it with a window glyph.
 - **Quotes from DataPoints:** DataPoints' Quote to Draft opens a `composer://quote?text=…&url=…&title=…&item=…`
   link. The Mac app appends the passage to the current draft as a blockquote with its citation (a new
   draft when none is open) and records the article as a source once it is in the library. A selection dragged from DataPoints onto a
