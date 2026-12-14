@@ -63,12 +63,29 @@ struct MainView: View {
         .accessibilityLabel("Backend out of date")
     }
 
+    /// Pane minimums. The window's minimum follows the panes it shows, so the
+    /// reading pane never gets squeezed below its own (a fixed 900 pt minimum
+    /// let the sidebar and draft panel take the reading pane down to nothing).
+    enum PaneMinimum {
+        static let sidebar: CGFloat = 180
+        static let content: CGFloat = 480
+        static let draftPanel: CGFloat = 320
+        static let window: CGFloat = 720
+
+        static func windowWidth(sidebar showsSidebar: Bool, draftPanel showsPanel: Bool) -> CGFloat {
+            var width = content
+            if showsSidebar { width += sidebar + 1 }
+            if showsPanel { width += draftPanel + 1 }
+            return max(window, width)
+        }
+    }
+
     private var mainSplit: some View {
         HSplitView {
             if app.isModeSidebarVisible {
                 ModeSidebar()
                     .frame(maxHeight: .infinity)
-                    .frame(minWidth: 180, idealWidth: 210, maxWidth: 300)
+                    .frame(minWidth: PaneMinimum.sidebar, idealWidth: 210, maxWidth: 300)
             }
             NavigationStack {
                 Group {
@@ -117,7 +134,7 @@ struct MainView: View {
                     }
                 }
             }
-            .frame(minWidth: 480)
+            .frame(minWidth: PaneMinimum.content)
             // Remembers the sidebar and draft panel widths you drag to, for
             // each combination of the two being shown. This replaced feeding
             // measured widths back into `idealWidth` through @AppStorage,
@@ -128,7 +145,7 @@ struct MainView: View {
             if panelVisible {
                 DraftSidePanelView(model: app.draftsModel)
                     .frame(maxHeight: .infinity)
-                    .frame(minWidth: 320, idealWidth: 420, maxWidth: 800)
+                    .frame(minWidth: PaneMinimum.draftPanel, idealWidth: 420, maxWidth: 800)
             }
         }
         // HSplitView sizes to its content. Tabs whose body is greedy (the
@@ -136,6 +153,7 @@ struct MainView: View {
         // an empty state, left the split centered with dead space above and
         // below — and pushed the banner down off the top edge with it.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(minWidth: PaneMinimum.windowWidth(sidebar: app.isModeSidebarVisible, draftPanel: panelVisible))
     }
 }
 
