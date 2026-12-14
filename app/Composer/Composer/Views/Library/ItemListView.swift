@@ -141,32 +141,45 @@ private struct ItemRowView: View {
     let density: ListDensity
 
     var body: some View {
-        // The shared row anatomy (datapoints-common docs/UI-LANGUAGE.md):
-        // title, then origin · date with glyphs for what exists, then preview.
-        VStack(alignment: .leading, spacing: Spacing.xsmall) {
-            Text(item.title)
-                .paneTypeface(size: 13, weight: .semibold)
-                .foregroundStyle(item.isArchived ? .secondary : .primary)
-                .lineLimit(2)
-            HStack(spacing: Spacing.xsmall) {
-                Text(item.originLabel).lineLimit(1)
-                Text("·").accessibilityHidden(true)
-                Text(BackendDate.shortDate(item.publishedAt ?? item.promotedAt)).lineLimit(1)
-                Spacer(minLength: Spacing.xsmall)
-                if item.summary?.isEmpty == false {
-                    Image(systemName: FeatureSymbol.summarize).help("Summary available")
+        // The shared row anatomy (datapoints-common docs/UI-LANGUAGE.md and
+        // BLUESKY.md): the publisher's favicon in its own column, the title
+        // with the date at the trailing edge, then origin with glyphs for
+        // what exists, then the preview.
+        HStack(alignment: .top, spacing: Spacing.small) {
+            FaviconView(pageURL: item.url, size: 16)
+                .frame(width: 16, height: 18)
+            VStack(alignment: .leading, spacing: density == .compact ? 2 : Spacing.xsmall) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                    Text(item.title)
+                        .paneTypeface(size: 13, weight: .semibold)
+                        .foregroundStyle(item.isArchived ? .secondary : .primary)
+                        .lineLimit(density == .compact ? 1 : 2)
+                    Spacer(minLength: 0)
+                    Text(BackendDate.shortDate(item.publishedAt ?? item.promotedAt))
+                        .paneFont(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .layoutPriority(1)
                 }
-                if item.isArchived {
-                    Image(systemName: "archivebox").help("Archived")
+                HStack(spacing: Spacing.xsmall) {
+                    Text(item.originLabel).lineLimit(1)
+                    Spacer(minLength: Spacing.xsmall)
+                    if item.summary?.isEmpty == false {
+                        Image(systemName: FeatureSymbol.summarize).help("Summary available")
+                    }
+                    if item.isArchived {
+                        Image(systemName: "archivebox").help("Archived")
+                    }
                 }
-            }
-            .paneFont(.caption)
-            .foregroundStyle(.secondary)
-            if density.showSummaryPreview, let summary = item.summary, !summary.isEmpty {
-                Text(summary)
-                    .paneFont(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                .paneFont(.caption)
+                .foregroundStyle(.secondary)
+                if density.showSummaryPreview, let summary = item.summary, !summary.isEmpty {
+                    Text(summary)
+                        .paneFont(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
             }
         }
         .padding(.vertical, density.verticalPadding)
