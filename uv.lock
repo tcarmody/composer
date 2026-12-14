@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [manifest]
-overrides = [{ name = "dpcommon", extras = ["google"], url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.0.tar.gz" }]
+overrides = [{ name = "dpcommon", extras = ["google"], url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.1.tar.gz" }]
 
 [[package]]
 name = "annotated-doc"
@@ -110,7 +110,7 @@ name = "cffi"
 version = "2.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pycparser", marker = "implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'" },
+    { name = "pycparser", marker = "implementation_name != 'PyPy'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz", hash = "sha256:dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be", size = 530807, upload-time = "2026-08-03T21:21:18.939Z" }
 wheels = [
@@ -303,7 +303,7 @@ dev = [
 requires-dist = [
     { name = "batchstyle", editable = "vendor/style" },
     { name = "beautifulsoup4", specifier = ">=4.12" },
-    { name = "dpcommon", url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.0.tar.gz" },
+    { name = "dpcommon", url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.1.tar.gz" },
     { name = "fastapi", specifier = ">=0.127.0" },
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "markdown-it-py", specifier = ">=3.0" },
@@ -432,13 +432,13 @@ wheels = [
 
 [[package]]
 name = "dpcommon"
-version = "0.4.0"
-source = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.0.tar.gz" }
+version = "0.4.1"
+source = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.1.tar.gz" }
 dependencies = [
     { name = "anthropic" },
     { name = "pydantic" },
 ]
-sdist = { hash = "sha256:db71db714fbe40b3aef7363ca45baedad3777d56d97f3776c6b65964d8cfd7b1" }
+sdist = { hash = "sha256:7cf8d76830b26354d7e7608158e2b8dc71a684f965337121b8478418768ed353" }
 
 [package.optional-dependencies]
 google = [
