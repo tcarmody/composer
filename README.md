@@ -17,6 +17,9 @@ with a copy on Railway that the Mac syncs to and that serves the web app.
   of its own, one window per draft, which macOS can tile beside the reader in this app or in DataPoints. The
   Draft pane lets go of a draft when its window opens. View > Reading, Quoting and Writing Layout (⌥⌘1 to ⌥⌘3)
   arrange the main window: sidebar and reading, reading beside the draft, the draft alone. View > Quoting Layout (⌥⌘2) sets the reader and the draft panel to equal widths; DataPoints' Quoting and Writing layouts tile its window beside the draft window (`composer://draft?tile=half` or `twoThirds`). A draft has one home: choosing a draft that has a window, in the Drafts tab or the draft panel, brings its window forward, and the Drafts list marks it with a window glyph.
+- **Typefaces:** Settings > Appearance > Typeface sets the panes and the draft text. Besides the faces macOS
+  ships, it offers EB Garamond and Courier Prime, which ship inside DPUI (`BundledFont`) and are registered
+  when the app starts.
 - **Quotes from DataPoints:** DataPoints' Quote to Draft opens a `composer://quote?text=…&url=…&title=…&item=…`
   link. The Mac app appends the passage to the current draft as a blockquote with its citation (a new
   draft when none is open) and records the article as a source once it is in the library. A selection dragged from DataPoints onto a
