@@ -654,9 +654,17 @@ struct DraftEditorView: View {
             .sorted { ($0.sources.first?.addedAt ?? "") < ($1.sources.first?.addedAt ?? "") }
     }
 
+    /// "stratechery.com · Ben Thompson": the outlet, then the author when there is one.
+    private func sourceByline(_ group: GroupedSource) -> String? {
+        let parts = [QuotePrefill.outletName(forURL: group.url ?? ""), group.author]
+            .compactMap { $0 }.filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     private func sourceRow(_ group: GroupedSource) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xsmall) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .center, spacing: Spacing.small) {
+                FaviconView(pageURL: group.url)
                 Button {
                     app.openItem(id: group.id)
                     showSourcesPopover = false
@@ -671,12 +679,17 @@ struct DraftEditorView: View {
                     .paneFont(.caption2)
                     .foregroundStyle(.secondary)
             }
-            if let author = group.author, !author.isEmpty {
-                Text(author)
+            if let byline = sourceByline(group) {
+                Text(byline)
                     .paneFont(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             HStack {
+                if let link = group.url.flatMap(URL.init(string:)) {
+                    Link("Open Article", destination: link)
+                        .paneFont(.caption2)
+                }
                 Spacer()
                 Button("Remove all", role: .destructive) {
                     for s in group.sources { model.removeSource(s) }

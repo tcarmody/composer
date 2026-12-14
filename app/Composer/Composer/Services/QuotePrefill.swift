@@ -67,6 +67,16 @@ enum QuotePrefill {
         return "\(quote)\n\n\(attribution(for: source, smartQuotes: smartQuotes))\n\n"
     }
 
+    /// Whether `text` is a quote in the shape `build` writes: `>` lines, then an
+    /// attribution line that starts with an em dash.
+    static func isCitedQuote(_ text: String) -> Bool {
+        let lines = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(separator: "\n", omittingEmptySubsequences: true)
+        guard lines.count >= 2, let first = lines.first, let last = lines.last else { return false }
+        return first.hasPrefix(">") && last.hasPrefix("— ")
+            && lines.dropLast().allSatisfy { $0.hasPrefix(">") }
+    }
+
     static func attribution(for source: QuoteSource, smartQuotes: Bool = false) -> String {
         let url = source.url?.trimmingCharacters(in: .whitespaces) ?? ""
         let outlet = outletName(forURL: url) ?? fallbackLabel(for: source, smartQuotes: smartQuotes)

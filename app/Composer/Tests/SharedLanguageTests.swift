@@ -73,4 +73,22 @@ struct SharedLanguageTests {
         let cut = try #require(QuoteLink(url: longURL))
         #expect(cut.text.count == QuoteLink.maxLength)
     }
+
+    @Test("A cited quote is recognised by its shape")
+    func recognisesCitedQuotes() {
+        let source = QuoteSource(title: "T", author: nil, url: "https://example.com/a", publishedAt: nil, itemId: nil)
+        #expect(QuotePrefill.isCitedQuote(QuotePrefill.build(selection: "One.\nTwo.", source: source)))
+        #expect(QuotePrefill.isCitedQuote("> One.\n> Two.\n\n— [example.com](https://example.com/a)\n"))
+        #expect(!QuotePrefill.isCitedQuote("> A quote with no attribution"))
+        #expect(!QuotePrefill.isCitedQuote("Plain text\n\n— someone"))
+        #expect(!QuotePrefill.isCitedQuote("> One.\nnot quoted\n— x"))
+        #expect(!QuotePrefill.isCitedQuote(""))
+    }
+
+    @Test("A source's favicon comes from its site")
+    func faviconURL() {
+        #expect(FaviconView.iconURL(forPage: "https://www.example.com/a/b?c=1")?.absoluteString == "https://www.example.com/favicon.ico")
+        #expect(FaviconView.iconURL(forPage: "file:///etc/hosts") == nil)
+        #expect(FaviconView.iconURL(forPage: nil) == nil)
+    }
 }
