@@ -271,7 +271,33 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// A preset's request to set the main window's draft panel width.
+    struct SplitRequest: Equatable {
+        let id: Int
+        let share: WindowLayout.Share
+    }
+
+    /// A request to tile a draft window on the screen's right-hand side.
+    struct TileRequest: Equatable {
+        let id: Int
+        let draftID: String
+        let share: WindowLayout.Share
+    }
+
+    @Published var splitRequest: SplitRequest?
+    @Published var tileRequest: TileRequest?
+    private var layoutRequestCount = 0
+
+    func tile(draftWindow draftID: String, share: WindowLayout.Share) {
+        layoutRequestCount += 1
+        tileRequest = TileRequest(id: layoutRequestCount, draftID: draftID, share: share)
+    }
+
     func apply(_ preset: LayoutPreset) {
+        if preset == .quoting {
+            layoutRequestCount += 1
+            splitRequest = SplitRequest(id: layoutRequestCount, share: .half)
+        }
         switch preset {
         case .reading:
             // The sidebar and what you are reading; no draft.
@@ -279,7 +305,7 @@ final class AppState: ObservableObject {
             isModeSidebarVisible = true
             isDraftPanelVisible = false
         case .quoting:
-            // What you are reading beside the draft.
+            // What you are reading beside the draft, at equal widths.
             if selectedTab == .drafts { selectedTab = .library }
             isModeSidebarVisible = false
             isDraftPanelVisible = true

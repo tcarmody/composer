@@ -64,6 +64,9 @@ private struct ComposerLinkHandler: ViewModifier {
                 Task {
                     guard let id = await appState.draftIDForDraftWindowLink() else { return }
                     openWindow(id: DraftWindowView.sceneID, value: id)
+                    // DataPoints' Quoting and Writing layouts tile the two
+                    // apps: it takes the left of the screen, the draft the rest.
+                    if let share = WindowLayout.share(for: url) { appState.tile(draftWindow: id, share: share) }
                 }
             } else {
                 appState.open(link: url)
