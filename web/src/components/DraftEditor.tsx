@@ -196,6 +196,21 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
     ta.scrollTop = Math.max(0, line * lineHeight - ta.clientHeight / 2)
   }
 
+  // A proofreading fix: put `text` in place of [start, end), unless the draft has moved on
+  // and no longer reads `expected` there.
+  const replaceInDraft = (start: number, end: number, text: string, expected: string) => {
+    if (readOnly || body.slice(start, end) !== expected) return
+    setBody(body.slice(0, start) + text + body.slice(end))
+    const ta = textareaRef.current
+    if (ta) {
+      const at = start + text.length
+      requestAnimationFrame(() => {
+        ta.focus()
+        ta.setSelectionRange(at, at)
+      })
+    }
+  }
+
   useEffect(() => {
     if (!data) {
       loadedRef.current = null
@@ -388,6 +403,7 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
           onChange={(e) => setBody(e.target.value)}
           readOnly={readOnly}
           onContextMenu={openContextMenu}
+          spellCheck
           placeholder="Start writing in markdown…"
           className="flex-1 w-full p-6 text-sm font-mono leading-relaxed bg-transparent resize-none focus:outline-none"
         />
@@ -442,6 +458,7 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
           currentBody={body}
           onClose={() => setStyle(null)}
           onLocate={locateInDraft}
+          onReplace={replaceInDraft}
           onApplied={onStyleApplied}
           onRecheck={(plan) => startStyleCheck(plan, true)}
         />

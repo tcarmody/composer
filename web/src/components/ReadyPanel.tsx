@@ -163,7 +163,7 @@ export function ReadyPanel({ draftId, body, savedVersion, beforeCheck, onClose, 
               {data.gaps.map((g) => (
                 <li key={g}>{g}</li>
               ))}
-              <li>Spelling: the proofreader runs only in the Mac app.</li>
+              <li>Spelling: see Spelling and grammar in the Style panel.</li>
             </ul>
           </section>
         )}
