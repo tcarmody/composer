@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -8,7 +8,7 @@ resolution-markers = [
 ]
 
 [manifest]
-overrides = [{ name = "dpcommon", extras = ["google"], url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.1.tar.gz" }]
+overrides = [{ name = "dpcommon", extras = ["google"], url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.7.0.tar.gz" }]
 
 [[package]]
 name = "annotated-doc"
@@ -303,7 +303,7 @@ dev = [
 requires-dist = [
     { name = "batchstyle", editable = "vendor/style" },
     { name = "beautifulsoup4", specifier = ">=4.12" },
-    { name = "dpcommon", url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.1.tar.gz" },
+    { name = "dpcommon", url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.7.0.tar.gz" },
     { name = "fastapi", specifier = ">=0.127.0" },
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "markdown-it-py", specifier = ">=3.0" },
@@ -432,13 +432,13 @@ wheels = [
 
 [[package]]
 name = "dpcommon"
-version = "0.4.1"
-source = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.4.1.tar.gz" }
+version = "0.7.0"
+source = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.7.0.tar.gz" }
 dependencies = [
     { name = "anthropic" },
     { name = "pydantic" },
 ]
-sdist = { hash = "sha256:7cf8d76830b26354d7e7608158e2b8dc71a684f965337121b8478418768ed353" }
+sdist = { hash = "sha256:d0172b9bcfcc69fae6192426b4c86fae383af6a6e810a7488a3522a88cc7c46b" }
 
 [package.optional-dependencies]
 google = [

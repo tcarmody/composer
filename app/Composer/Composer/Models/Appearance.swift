@@ -47,6 +47,9 @@ enum AppTypeface: String, Codable, CaseIterable, Identifiable, Sendable {
     case didot
     case americanTypewriter
     case sfMono
+    // Bundled with DPUI (not shipped with macOS)
+    case ebGaramond
+    case courierPrime
 
     var id: String { rawValue }
 
@@ -66,6 +69,8 @@ enum AppTypeface: String, Codable, CaseIterable, Identifiable, Sendable {
         case .didot: return "Didot"
         case .americanTypewriter: return "American Typewriter"
         case .sfMono: return "SF Mono"
+        case .ebGaramond: return "EB Garamond"
+        case .courierPrime: return "Courier Prime"
         }
     }
 
@@ -92,6 +97,8 @@ enum AppTypeface: String, Codable, CaseIterable, Identifiable, Sendable {
         case .baskerville: return "Baskerville"
         case .didot: return "Didot"
         case .americanTypewriter: return "American Typewriter"
+        case .ebGaramond: return BundledFont.ebGaramond.family
+        case .courierPrime: return BundledFont.courierPrime.family
         }
     }
 

@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+import AppKit
+import DPUI
 
 @testable import Composer
 
@@ -181,5 +183,23 @@ struct PaneMinimumTests {
         #expect(MainView.PaneMinimum.windowWidth(sidebar: true, draftPanel: true) == 982)
         #expect(MainView.PaneMinimum.windowWidth(sidebar: false, draftPanel: true) == 801)
         #expect(MainView.PaneMinimum.windowWidth(sidebar: false, draftPanel: false) == 720)
+    }
+}
+
+// Reading faces bundled in DPUI (BLUESKY.md item 14).
+@Suite struct ReadingFaceTests {
+    @Test func bundledFacesResolveToTheirFamily() {
+        #expect(BundledFont.registerAll())
+        for face in [AppTypeface.ebGaramond, .courierPrime] {
+            #expect(face.nsFont(size: 14).familyName == face.fontFamily)
+        }
+        #expect(AppTypeface(rawValue: "courierPrime") == .courierPrime)
+    }
+
+    @Test func boldDraftHeadingsStayInTheFace() {
+        BundledFont.registerAll()
+        let heading = AppTypeface.courierPrime.nsFont(size: 21, weight: .semibold)
+        #expect(heading.familyName == "Courier Prime")
+        #expect(NSFontManager.shared.traits(of: heading).contains(.boldFontMask))
     }
 }

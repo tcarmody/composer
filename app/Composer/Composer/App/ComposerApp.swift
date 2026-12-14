@@ -1,8 +1,14 @@
 import SwiftUI
+import DPUI
 
 @main
 struct ComposerApp: App {
     @StateObject private var appState = AppState()
+
+    init() {
+        // EB Garamond and Courier Prime ship inside DPUI, not macOS.
+        BundledFont.registerAll()
+    }
 
     var body: some Scene {
         WindowGroup {
