@@ -73,8 +73,11 @@ retrieval, so its input is a composer, not `.searchable`.
 
 The default **Auto** theme uses system colors and must keep doing so. The named palettes in
 [Appearance.swift](app/Composer/Composer/Models/Appearance.swift), Manuscript, Noir, Ember,
-Forest, Ocean, and Midnight, opt out of system appearance on purpose. They remix the accent and
-must leave destructive actions on the system red. They are hand-picked, so each needs a WCAG AA
+Forest, Ocean, and Midnight, opt out of system appearance on purpose, but only on the surfaces
+`composerSurface` paints: the article, the editor and its bars, and the lists. Window chrome (title
+bar, toolbar, sidebar, Settings) keeps the system appearance and the user's accent colour, so a
+theme never sets `NSApp.appearance` or tints the window root. Inside those surfaces they remix the
+accent and must leave destructive actions on the system red. They are hand-picked, so each needs a WCAG AA
 contrast check of its `text` and `secondary` colors, and ideally Increase Contrast variants.
 The health badge pairs its colored dot with text; new status indicators need text or a symbol
 too.
@@ -85,3 +88,10 @@ Most icon-only controls carry both `.help` and `.accessibilityLabel` (52 tooltip
 as of December 2026). When touching a view, add the label wherever only the tooltip is there,
 and combine composite rows (library items, Ask's citations) with
 `accessibilityElement(children: .combine)`.
+
+## Feature symbols
+
+There is no AI mark: no `sparkles`. Each model-backed feature shows the SF Symbol for what it
+does, from [FeatureSymbol.swift](app/Composer/Composer/App/FeatureSymbol.swift) (the table is in
+datapoints-common `docs/UI-LANGUAGE.md`, principle 6). Where a surface must say that text came from
+a model, it says so in words with a quiet "Generated" badge.

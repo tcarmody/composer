@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { MessagesSquare } from 'lucide-react'
 import type { Citation } from '../lib/api'
 import { cn } from '../lib/utils'
 
@@ -59,7 +60,7 @@ export function AskTranscript({ turns, focusedTurnId, onCitationTap }: Props) {
 function EmptyState() {
   return (
     <div className="max-w-md text-center space-y-3">
-      <div className="text-3xl text-muted-foreground">✦</div>
+      <MessagesSquare className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
       <h2 className="text-lg font-medium">Ask your archive</h2>
       <p className="text-sm text-muted-foreground">
         Questions are answered from your items, notes, and drafts. Every claim

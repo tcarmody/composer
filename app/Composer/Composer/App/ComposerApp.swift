@@ -23,12 +23,11 @@ struct ComposerApp: App {
 
     /// Every scene gets the same state and the same appearance tokens.
     /// Settings is a sibling scene, not a child of the main window, so it
-    /// inherits nothing on its own — leave it out and the theme picker sits
-    /// in a window that never shows the palette it's picking.
+    /// inherits nothing on its own.
     ///
-    /// The light/dark decision is not here: `preferredColorScheme` doesn't
-    /// reach a Settings-scene window, so AppState drives it through
-    /// `NSApp.appearance` instead, which every window inherits.
+    /// The tokens don't change a window's light/dark appearance or accent:
+    /// `composerSurface` applies a palette to the article, editor and list
+    /// it paints, and window chrome stays on the system look.
     private func themed<Content: View>(_ content: Content) -> some View {
         content
             .environmentObject(appState)

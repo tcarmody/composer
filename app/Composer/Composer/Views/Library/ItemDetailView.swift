@@ -183,7 +183,7 @@ struct ItemDetailView: View {
         if let content = item.content, !content.isEmpty {
             list.append(DetailAction(
                 id: "summarize", title: "Summarize", runningTitle: "Summarizing…",
-                systemImage: "sparkles", isRunning: model.isSummarizing,
+                systemImage: FeatureSymbol.summarize, isRunning: model.isSummarizing,
                 help: "Generate a fresh summary and key points"
             ) { model.summarize(item) })
         }

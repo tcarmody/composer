@@ -26,7 +26,6 @@ final class AppState: ObservableObject {
     @Published var theme: AppTheme = AppearanceDefaults.loadTheme() {
         didSet {
             UserDefaults.standard.set(theme.rawValue, forKey: "appTheme")
-            applyAppKitAppearance()
         }
     }
     @Published var listDensity: ListDensity = AppearanceDefaults.loadDensity() {
@@ -42,13 +41,6 @@ final class AppState: ObservableObject {
     }
     @Published var smartQuotesAutoConvert: Bool = AppState.loadSmartQuotesPref() {
         didSet { UserDefaults.standard.set(smartQuotesAutoConvert, forKey: "smartQuotesAutoConvert") }
-    }
-
-    /// A named palette owns the app's appearance, so every window it opens —
-    /// main, Settings, panels — resolves system colors against the right one.
-    /// Auto hands control back to the system.
-    private func applyAppKitAppearance() {
-        NSApp?.appearance = theme.appKitAppearance
     }
 
     private static func loadSmartQuotesPref() -> Bool {
@@ -68,7 +60,6 @@ final class AppState: ObservableObject {
     init() {
         self.draftsModel = DraftsModel(api: api)
         Typography.currentTypeface = AppearanceDefaults.loadTypeface()
-        applyAppKitAppearance()
         api.apiKey = apiKey.isEmpty ? nil : apiKey
         supervisor.objectWillChange
             .sink { [weak self] in self?.objectWillChange.send() }
@@ -293,7 +284,7 @@ enum NavTab: String, CaseIterable, Identifiable {
         case .collections: return "rectangle.stack"
         case .notes: return "note.text"
         case .drafts: return "doc.text"
-        case .ask: return "sparkle.magnifyingglass"
+        case .ask: return FeatureSymbol.ask
         }
     }
 }

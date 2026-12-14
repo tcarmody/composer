@@ -41,7 +41,8 @@ extension EnvironmentValues {
 
 extension View {
     /// Installs the palette, typeface, and list density for everything below.
-    /// Call this once, at the window root.
+    /// Call this once, at the window root. It only publishes the tokens;
+    /// `composerSurface` is what paints.
     func composerAppearance(
         theme: AppTheme,
         typeface: AppTypeface,
@@ -51,7 +52,10 @@ extension View {
             .environment(\.composerTheme, theme)
             .environment(\.composerTypeface, typeface)
             .environment(\.composerDensity, density)
-            .tint(theme.accentColor)
+        // No `.tint` and no appearance override here. A theme paints the
+        // article, the editor and the lists (`composerSurface`); the title
+        // bar, toolbar, sidebar and Settings stay on the system appearance
+        // and the user's accent colour (datapoints-common docs/UI-LANGUAGE.md).
     }
 }
 
@@ -78,6 +82,7 @@ extension View {
 
 private struct ComposerSurface: ViewModifier {
     @Environment(\.composerTheme) private var theme
+    @Environment(\.colorScheme) private var systemScheme
     let role: ComposerSurfaceRole
 
     func body(content: Content) -> some View {
@@ -91,6 +96,11 @@ private struct ComposerSurface: ViewModifier {
                 if let fill { fill }
             }
             .modifier(ComposerForeground(theme: theme, role: role))
+            // The palette's light/dark choice and accent stop at the surface
+            // it paints. A dark palette under a light system flips the
+            // controls inside this surface and nothing outside it.
+            .tint(theme.accentColor)
+            .environment(\.colorScheme, theme.colorScheme ?? systemScheme)
     }
 }
 
@@ -143,23 +153,13 @@ extension AppTheme {
         }
     }
 
-    /// Dark palettes have to switch the whole control stack, not just the
-    /// backgrounds we paint — otherwise system label, selection, and control
-    /// colors resolve against the wrong appearance and lists go unreadable.
+    /// Dark palettes have to switch the control stack inside the surfaces
+    /// they paint, not just the backgrounds — otherwise system label,
+    /// selection, and control colors resolve against the wrong appearance
+    /// and lists go unreadable. `composerSurface` applies it per surface;
+    /// it is never applied to the window or to `NSApp`, so window chrome
+    /// keeps the system appearance.
     var colorScheme: ColorScheme? { palette.colorScheme }
-
-    /// Applied to `NSApp` rather than through `preferredColorScheme`, because
-    /// a scene modifier only reaches its own scene: Settings, panels, and
-    /// anything else the app opens would keep the system appearance and clash
-    /// with a themed main window. `nil` hands control back to the system.
-    var appKitAppearance: NSAppearance? {
-        switch colorScheme {
-        case .dark: return NSAppearance(named: .darkAqua)
-        case .light: return NSAppearance(named: .aqua)
-        case .none: return nil
-        @unknown default: return nil
-        }
-    }
 }
 
 // MARK: - Spacing and status tones

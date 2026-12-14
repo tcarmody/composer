@@ -84,7 +84,7 @@ struct ItemListView: View {
         Button {
             model.summarize(id: item.id)
         } label: {
-            Label("Summarize", systemImage: "sparkles")
+            Label("Summarize", systemImage: FeatureSymbol.summarize)
         }
         .disabled(busy)
 
@@ -154,7 +154,7 @@ private struct ItemRowView: View {
                 Text(BackendDate.shortDate(item.publishedAt ?? item.promotedAt)).lineLimit(1)
                 Spacer(minLength: Spacing.xsmall)
                 if item.summary?.isEmpty == false {
-                    Image(systemName: "sparkles").help("Summary available")
+                    Image(systemName: FeatureSymbol.summarize).help("Summary available")
                 }
                 if item.isArchived {
                     Image(systemName: "archivebox").help("Archived")

@@ -117,7 +117,7 @@ struct DraftEditorView: View {
                         Button(action.label) { runAssist(action) }
                     }
                 } label: {
-                    Label("Assist", systemImage: "sparkles")
+                    Label("Assist", systemImage: FeatureSymbol.assist)
                 }
                 .help("AI Assist actions")
                 .accessibilityLabel("AI Assist actions")
@@ -814,7 +814,7 @@ struct DraftEditorView: View {
         case .ready(let action, let selection, let suggestion, let check):
             VStack(alignment: .leading, spacing: Spacing.medium) {
                 HStack {
-                    Label(action.label, systemImage: "sparkles").paneFont(.headline)
+                    Label(action.label, systemImage: FeatureSymbol.assist).paneFont(.headline)
                     Spacer()
                 }
                 Text(action.description).paneFont(.caption).foregroundStyle(.secondary)
