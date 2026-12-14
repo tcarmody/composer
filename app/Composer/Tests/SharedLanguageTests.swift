@@ -100,3 +100,20 @@ struct SharedLanguageTests {
         #expect(!AppState.isDraftWindowLink(try link("https://draft")))
     }
 }
+
+@Suite("Dropped quotes join Sources")
+struct DroppedQuoteCitationTests {
+    @Test("A cited quote gives its article's URL and the quoted text")
+    func citation() throws {
+        let markdown = "> First line.\n> Second line.\n\n— [example.com](https://www.example.com/a?b=1)\n"
+        let citation = try #require(QuotePrefill.citation(in: markdown))
+        #expect(citation.url == "https://www.example.com/a?b=1")
+        #expect(citation.excerpt == "First line.\nSecond line.")
+    }
+
+    @Test("An attribution without a web link gives nothing")
+    func noLink() {
+        #expect(QuotePrefill.citation(in: "> Words.\n\n— Example") == nil)
+        #expect(QuotePrefill.citation(in: "Not a quote") == nil)
+    }
+}

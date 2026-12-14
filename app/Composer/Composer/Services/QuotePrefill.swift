@@ -77,6 +77,28 @@ enum QuotePrefill {
             && lines.dropLast().allSatisfy { $0.hasPrefix(">") }
     }
 
+    /// The cited article's URL and the quoted text, from a cited quote's Markdown, for
+    /// adding a dropped quote to the draft's Sources. Nil when the attribution has no
+    /// web link.
+    static func citation(in text: String) -> (url: String, excerpt: String)? {
+        guard isCitedQuote(text) else { return nil }
+        let lines = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .split(separator: "\n", omittingEmptySubsequences: true)
+        guard let last = lines.last,
+              let open = last.range(of: "]("), last.hasSuffix(")") else { return nil }
+        let url = String(last[open.upperBound..<last.index(before: last.endIndex)])
+        guard let scheme = URL(string: url)?.scheme?.lowercased(), scheme == "http" || scheme == "https"
+        else { return nil }
+        let excerpt = lines.dropLast()
+            .map { line in
+                var quoted = line.dropFirst()
+                if quoted.first == " " { quoted = quoted.dropFirst() }
+                return String(quoted)
+            }
+            .joined(separator: "\n")
+        return (url, excerpt)
+    }
+
     static func attribution(for source: QuoteSource, smartQuotes: Bool = false) -> String {
         let url = source.url?.trimmingCharacters(in: .whitespaces) ?? ""
         let outlet = outletName(forURL: url) ?? fallbackLabel(for: source, smartQuotes: smartQuotes)

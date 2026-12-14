@@ -236,7 +236,8 @@ struct DraftEditorView: View {
                     attributed: $model.editorAttributed,
                     commands: commands,
                     theme: app.theme,
-                    menuBuilder: factCheckMenuItems
+                    menuBuilder: factCheckMenuItems,
+                    onCitedQuote: { model.addSource(fromCitedQuote: $0) }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

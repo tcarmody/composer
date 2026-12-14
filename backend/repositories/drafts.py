@@ -303,6 +303,29 @@ class DraftsRepository:
             ).fetchone()
             return _row_to_draft(updated) if updated else None
 
+    def add_source_by_url(self, draft_id: str, *, url: str, excerpt: str | None) -> bool:
+        """Record the library item at `url` as a source of the draft, once per item.
+        Returns whether a source was added; an unknown URL or an item the draft
+        already cites adds nothing."""
+        with self.db.conn() as conn:
+            row = conn.execute(
+                "SELECT id FROM items WHERE url = ? ORDER BY promoted_at DESC LIMIT 1", (url,)
+            ).fetchone()
+            if row is None:
+                return False
+            already = conn.execute(
+                "SELECT 1 FROM draft_sources WHERE draft_id = ? AND item_id = ?",
+                (draft_id, row["id"]),
+            ).fetchone()
+            if already:
+                return False
+            conn.execute(
+                "INSERT INTO draft_sources (draft_id, item_id, excerpt) VALUES (?, ?, ?)",
+                (draft_id, row["id"], excerpt),
+            )
+            self.db.enqueue_sync(conn, "draft", draft_id)
+            return True
+
     def list_sources(self, draft_id: str) -> list[DraftSource]:
         with self.db.conn() as conn:
             rows = conn.execute(
