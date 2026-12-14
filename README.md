@@ -13,7 +13,7 @@ with a copy on Railway that the Mac syncs to and that serves the web app.
   `source + source_ref`), with their summaries, key points, and newsletter briefs. Items can
   be refreshed from DataPoints, re-fetched, summarized, archived, and deleted.
 - **Rows and toolbar:** Library rows lead with the publisher's favicon and keep the date in a trailing column; Ask citations show the favicon of a web source; an item's toolbar has Summarize and Share.
-- **Draft windows:** File > New Draft Window (⇧⌘N) and Open Draft in Window (⌥⌘O) put a draft in a window
+- **Draft windows:** File > New Draft Window (⇧⌘N) and Open Draft in Window (⌥⌘O) put a draft in a window View > Quoting Layout (⌥⌘2) sets the reader and the draft panel to equal widths; DataPoints' Quoting and Writing layouts tile its window beside the draft window (`composer://draft?tile=half` or `twoThirds`).
   of its own, one window per draft, which macOS can tile beside the reader in this app or in DataPoints. The
   Draft pane lets go of a draft when its window opens. View > Reading, Quoting and Writing Layout (⌥⌘1 to ⌥⌘3)
   arrange the main window: sidebar and reading, reading beside the draft, the draft alone.

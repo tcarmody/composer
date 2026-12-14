@@ -100,3 +100,26 @@ struct SharedLanguageTests {
         #expect(!AppState.isDraftWindowLink(try link("https://draft")))
     }
 }
+
+@Suite("Layout presets")
+struct WindowLayoutTests {
+    @Test("Quoting puts the last divider halfway, Writing at a third")
+    func dividerPositions() {
+        #expect(WindowLayout.lastDividerPosition(total: 1001, divider: 1, fraction: 0.5) == 500)
+        #expect(WindowLayout.lastDividerPosition(total: 901, divider: 1, fraction: 2.0 / 3.0) == 300)
+    }
+
+    @Test("The draft window takes the right-hand share of the screen")
+    func draftFrame() {
+        let visible = CGRect(x: 0, y: 25, width: 1500, height: 900)
+        #expect(WindowLayout.draftFrame(in: visible, share: .half) == CGRect(x: 750, y: 25, width: 750, height: 900))
+        #expect(WindowLayout.draftFrame(in: visible, share: .twoThirds) == CGRect(x: 500, y: 25, width: 1000, height: 900))
+    }
+
+    @Test("A draft link may ask for a share")
+    func shareFromLink() throws {
+        #expect(WindowLayout.share(for: try #require(URL(string: "composer://draft?tile=half"))) == .half)
+        #expect(WindowLayout.share(for: try #require(URL(string: "composer://draft?tile=twoThirds"))) == .twoThirds)
+        #expect(WindowLayout.share(for: try #require(URL(string: "composer://draft"))) == nil)
+    }
+}
