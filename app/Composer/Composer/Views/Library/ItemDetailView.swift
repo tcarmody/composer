@@ -196,9 +196,9 @@ struct ItemDetailView: View {
         }
         if item.source == "datapoints" {
             list.append(DetailAction(
-                id: "refresh", title: "Refresh from DataPoints", runningTitle: "Refreshing…",
+                id: "refresh", title: "Refresh from Reader", runningTitle: "Refreshing…",
                 systemImage: "arrow.clockwise", isRunning: model.isRefreshing,
-                help: "Re-fetch latest content from DataPoints"
+                help: "Re-fetch latest content from Reader"
             ) { model.refreshFromSource(item) })
         }
         list.append(DetailAction(
