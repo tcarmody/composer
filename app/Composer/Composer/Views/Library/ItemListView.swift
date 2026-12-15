@@ -131,7 +131,7 @@ struct ItemListView: View {
         }
         return model.showArchived
             ? "No archived items."
-            : "Promote something from DataPoints to see it here."
+            : "Promote something from Reader to see it here."
     }
 }
 
