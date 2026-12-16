@@ -60,7 +60,7 @@ struct FactCheckPanel: View {
                 .padding(Spacing.medium)
             }
         }
-        .frame(width: 360)
+        .checkPanelWidth(360)
         .composerSurface(.chrome)
     }
 

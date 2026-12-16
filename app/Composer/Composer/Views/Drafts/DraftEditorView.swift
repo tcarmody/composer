@@ -213,67 +213,94 @@ struct DraftEditorView: View {
     }
 
     private func editor(draft: Draft) -> some View {
-        HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                titleBar(draft: draft)
-                Divider()
-                RichTextToolbar(
-                    onBold: { commands.store.apply(.toggleBold) },
-                    onItalic: { commands.store.apply(.toggleItalic) },
-                    onCode: { commands.store.apply(.toggleInlineCode) },
-                    onHeading: { level in
-                        let kind: ParagraphKind = level == 1 ? .heading1 : level == 2 ? .heading2 : .heading3
-                        commands.store.apply(.setParagraph(kind))
-                    },
-                    onBullet: { commands.store.apply(.setParagraph(.bullet)) },
-                    onNumbered: { commands.store.apply(.setParagraph(.numbered)) },
-                    onQuote: { commands.store.apply(.setParagraph(.blockquote)) },
-                    onBody: { commands.store.apply(.setParagraph(.body)) },
-                    onLink: { showLinkSheet = true }
-                )
-                Divider()
-                RichTextEditorHosted(
-                    attributed: $model.editorAttributed,
-                    commands: commands,
-                    theme: app.theme,
-                    menuBuilder: factCheckMenuItems,
-                    onCitedQuote: { model.addSource(fromCitedQuote: $0) }
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .fontPane(editorPane)
-            if !isFactCheckIdle {
-                Divider()
-                FactCheckPanel(
-                    model: model,
-                    onLocate: locateClaim,
-                    onApplyCorrection: applyCorrection
-                )
-                .fontPane(.sidePanel)
-            }
-            if model.isReadyPanelOpen {
-                Divider()
-                ReadyPanel(
-                    model: model,
-                    position: readinessRange,
-                    onLocate: locateReadinessIssue,
-                    onApply: applyReadinessCorrection,
-                    onShowProof: showProofIssue,
-                    onFixProof: fixProofIssue
-                )
-                .fontPane(.sidePanel)
-            }
-            if !model.isStyleIdle {
-                Divider()
-                StylePanel(model: model, onLocate: locateStylePassage,
-                           onShowProof: showProofIssue, onFixProof: fixProofIssue)
-                    .fontPane(.sidePanel)
+        // The Draft panel can be 320 pt wide, narrower than a check panel alone. Beside
+        // the editor, a check panel made the row wider than the Draft panel: the editor
+        // was laid out at that width, and its text wrapped past the panel's edges. So in
+        // the Draft panel the check panels go under the editor, at the panel's width.
+        Group {
+            if isCompact {
+                VStack(spacing: 0) {
+                    editorColumn(draft: draft)
+                        .frame(minHeight: 160)
+                    checkPanels
+                }
+                .environment(\.checkPanelsStacked, true)
+            } else {
+                HStack(spacing: 0) {
+                    editorColumn(draft: draft)
+                    checkPanels
+                }
             }
         }
         // The window says which draft this is and its state (BLUESKY.md, "A toolbar of
         // verbs"): title the draft's name, subtitle saved state, words and sources.
         // The draft panel is compact and leaves the window to its section.
         .modifier(DraftWindowTitle(model: model, isEnabled: !isCompact))
+    }
+
+    private func editorColumn(draft: Draft) -> some View {
+        VStack(spacing: 0) {
+            titleBar(draft: draft)
+            Divider()
+            RichTextToolbar(
+                onBold: { commands.store.apply(.toggleBold) },
+                onItalic: { commands.store.apply(.toggleItalic) },
+                onCode: { commands.store.apply(.toggleInlineCode) },
+                onHeading: { level in
+                    let kind: ParagraphKind = level == 1 ? .heading1 : level == 2 ? .heading2 : .heading3
+                    commands.store.apply(.setParagraph(kind))
+                },
+                onBullet: { commands.store.apply(.setParagraph(.bullet)) },
+                onNumbered: { commands.store.apply(.setParagraph(.numbered)) },
+                onQuote: { commands.store.apply(.setParagraph(.blockquote)) },
+                onBody: { commands.store.apply(.setParagraph(.body)) },
+                onLink: { showLinkSheet = true }
+            )
+            // Never wider than the pane, for the same reason as the title bar.
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .clipped()
+            Divider()
+            RichTextEditorHosted(
+                attributed: $model.editorAttributed,
+                commands: commands,
+                theme: app.theme,
+                menuBuilder: factCheckMenuItems,
+                onCitedQuote: { model.addSource(fromCitedQuote: $0) }
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .fontPane(editorPane)
+    }
+
+    @ViewBuilder
+    private var checkPanels: some View {
+        if !isFactCheckIdle {
+            Divider()
+            FactCheckPanel(
+                model: model,
+                onLocate: locateClaim,
+                onApplyCorrection: applyCorrection
+            )
+            .fontPane(.sidePanel)
+        }
+        if model.isReadyPanelOpen {
+            Divider()
+            ReadyPanel(
+                model: model,
+                position: readinessRange,
+                onLocate: locateReadinessIssue,
+                onApply: applyReadinessCorrection,
+                onShowProof: showProofIssue,
+                onFixProof: fixProofIssue
+            )
+            .fontPane(.sidePanel)
+        }
+        if !model.isStyleIdle {
+            Divider()
+            StylePanel(model: model, onLocate: locateStylePassage,
+                       onShowProof: showProofIssue, onFixProof: fixProofIssue)
+                .fontPane(.sidePanel)
+        }
     }
 
     private var isFactCheckIdle: Bool {
@@ -524,71 +551,112 @@ struct DraftEditorView: View {
         .accessibilityLabel("Publication")
     }
 
+    /// The Draft panel can be 320 pt wide, and its title, status, publication, sources and
+    /// actions don't fit one row at that width. A row wider than the panel widens the whole
+    /// editor with it: the text then wraps at the row's width and runs past the panel's
+    /// edges. So the controls take a second row when one row doesn't fit, and the bar
+    /// never asks for more width than the panel has.
     private func compactTitleBar(draft: Draft) -> some View {
-        HStack(spacing: Spacing.small) {
-            TextField("Untitled", text: $model.titleDraft, onEditingChanged: { _ in model.titleChanged() })
-                .textFieldStyle(.plain)
-                .paneFont(.headline)
-                .accessibilityLabel("Draft title")
-            Circle()
-                .fill(model.isDirty ? StatusTone.caution.accent : Color.clear)
-                .frame(width: 6, height: 6)
-                .help(model.isDirty ? "Unsaved changes" : "Saved")
-                .accessibilityLabel(model.isDirty ? "Unsaved changes" : "Saved")
-            Picker("Status", selection: Binding(
-                get: { model.statusDraft },
-                set: { model.statusDraft = $0; model.statusChanged() }
-            )) {
-                ForEach(DraftStatus.allCases, id: \.self) { s in
-                    Text(s.label).tag(s)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.small) {
+                compactTitleField
+                compactDirtyDot
+                compactStatusPicker
+                publicationMenu(draft: draft)
+                sourcesButton
+                compactActionsMenu(draft: draft)
+            }
+            VStack(alignment: .leading, spacing: Spacing.small) {
+                HStack(spacing: Spacing.small) {
+                    compactTitleField
+                    compactDirtyDot
+                    compactActionsMenu(draft: draft)
+                }
+                HStack(spacing: Spacing.small) {
+                    compactStatusPicker
+                    publicationMenu(draft: draft)
+                    Spacer(minLength: 0)
+                    sourcesButton
                 }
             }
-            .pickerStyle(.segmented)
-            .fixedSize()
-            .labelsHidden()
-            .accessibilityLabel("Draft status")
-            publicationMenu(draft: draft)
-            sourcesButton
-            Menu {
-                Section("Assist") {
-                    ForEach(DraftAssistAction.allCases, id: \.self) { action in
-                        Button(action.label) { runAssist(action) }
-                    }
-                }
-                Section("Fact-check") {
-                    Button("Fact-check selection") { runFactCheck(useSelection: true) }
-                        .disabled(!hasSelection)
-                    Button("Fact-check entire draft") { runFactCheck(useSelection: false) }
-                }
-                Section("Style") {
-                    Button("Check style") { model.startStyleCheck() }
-                }
-                Section("Format") {
-                    Button("Convert straight quotes to smart quotes") { applySmartQuotes(scope: .all) }
-                }
-                Section("Export") {
-                    Button("Markdown (.md)…") { exportMarkdown(draft: draft) }
-                    Button("HTML (.html)…") { exportHTML(draft: draft) }
-                    Button("Copy HTML to Clipboard") { copyHTML(draft: draft) }
-                    googleDocsButtons(draft: draft)
-                }
-                Section {
-                    Button("Save", action: { model.save() })
-                        .keyboardShortcut("s", modifiers: .command)
-                        .disabled(!model.isDirty)
-                    Button("Delete…", role: .destructive) { model.requestDelete(draft) }
-                }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .help("Draft actions")
-            .accessibilityLabel("Draft actions")
         }
         .padding(.horizontal, Spacing.medium)
         .padding(.vertical, Spacing.small)
+        // At a large text size even two rows can be wider than the panel. The bar is
+        // cut off at its trailing edge then, which leaves the editor at the panel's width.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .clipped()
         .composerSurface(.chrome)
+    }
+
+    private var compactTitleField: some View {
+        TextField("Untitled", text: $model.titleDraft, onEditingChanged: { _ in model.titleChanged() })
+            .textFieldStyle(.plain)
+            .paneFont(.headline)
+            .frame(minWidth: 60, idealWidth: 140, maxWidth: .infinity)
+            .accessibilityLabel("Draft title")
+    }
+
+    private var compactDirtyDot: some View {
+        Circle()
+            .fill(model.isDirty ? StatusTone.caution.accent : Color.clear)
+            .frame(width: 6, height: 6)
+            .help(model.isDirty ? "Unsaved changes" : "Saved")
+            .accessibilityLabel(model.isDirty ? "Unsaved changes" : "Saved")
+    }
+
+    private var compactStatusPicker: some View {
+        Picker("Status", selection: Binding(
+            get: { model.statusDraft },
+            set: { model.statusDraft = $0; model.statusChanged() }
+        )) {
+            ForEach(DraftStatus.allCases, id: \.self) { s in
+                Text(s.label).tag(s)
+            }
+        }
+        .pickerStyle(.segmented)
+        .fixedSize()
+        .labelsHidden()
+        .accessibilityLabel("Draft status")
+    }
+
+    private func compactActionsMenu(draft: Draft) -> some View {
+        Menu {
+            Section("Assist") {
+                ForEach(DraftAssistAction.allCases, id: \.self) { action in
+                    Button(action.label) { runAssist(action) }
+                }
+            }
+            Section("Fact-check") {
+                Button("Fact-check selection") { runFactCheck(useSelection: true) }
+                    .disabled(!hasSelection)
+                Button("Fact-check entire draft") { runFactCheck(useSelection: false) }
+            }
+            Section("Style") {
+                Button("Check style") { model.startStyleCheck() }
+            }
+            Section("Format") {
+                Button("Convert straight quotes to smart quotes") { applySmartQuotes(scope: .all) }
+            }
+            Section("Export") {
+                Button("Markdown (.md)…") { exportMarkdown(draft: draft) }
+                Button("HTML (.html)…") { exportHTML(draft: draft) }
+                Button("Copy HTML to Clipboard") { copyHTML(draft: draft) }
+                googleDocsButtons(draft: draft)
+            }
+            Section {
+                Button("Save", action: { model.save() })
+                    .keyboardShortcut("s", modifiers: .command)
+                    .disabled(!model.isDirty)
+                Button("Delete…", role: .destructive) { model.requestDelete(draft) }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Draft actions")
+        .accessibilityLabel("Draft actions")
     }
 
     @ViewBuilder
@@ -950,5 +1018,40 @@ private struct DraftWindowTitle: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+// MARK: - Check panel width
+
+private struct CheckPanelsStackedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True in the Draft panel, where the check panels sit under the editor instead of
+    /// beside it and take the panel's width.
+    var checkPanelsStacked: Bool {
+        get { self[CheckPanelsStackedKey.self] }
+        set { self[CheckPanelsStackedKey.self] = newValue }
+    }
+}
+
+private struct CheckPanelWidth: ViewModifier {
+    let width: CGFloat
+    @Environment(\.checkPanelsStacked) private var stacked
+
+    func body(content: Content) -> some View {
+        if stacked {
+            content.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            content.frame(width: width)
+        }
+    }
+}
+
+extension View {
+    /// A check panel's fixed width beside the editor, or the full width under it.
+    func checkPanelWidth(_ width: CGFloat) -> some View {
+        modifier(CheckPanelWidth(width: width))
     }
 }
