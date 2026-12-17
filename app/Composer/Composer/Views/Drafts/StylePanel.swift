@@ -48,7 +48,7 @@ struct StylePanel: View {
                 footer
             }
         }
-        .frame(width: 380)
+        .checkPanelWidth(380)
         .composerSurface(.chrome)
         .onAppear { if model.stylePlans == nil { model.loadStylePlans() } }
     }

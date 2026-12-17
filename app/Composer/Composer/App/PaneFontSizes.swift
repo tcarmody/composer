@@ -226,7 +226,42 @@ extension NSAttributedString {
 /// document as wide as the visible area, so text rewraps instead of running
 /// off the right edge. Editors zoom this way rather than resizing their fonts,
 /// which would leak into the saved text.
+///
+/// The document's width is set here and nowhere else. Autoresizing can't do
+/// it: when the scroll view grows by 100 pt at 1.5×, the visible area grows by
+/// 67 pt of document, and autoresizing would add the whole 100. The width is
+/// refitted whenever the clip view's frame or bounds change, not only in
+/// `tile()`, which AppKit doesn't call on every path that resizes the clip
+/// view. The clip view never scrolls sideways, because zooming is anchored on
+/// the middle of the visible area and would otherwise leave the text shifted
+/// left, cut off at the leading edge.
 final class ZoomingScrollView: NSScrollView {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        installClipView()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        installClipView()
+    }
+
+    private func installClipView() {
+        let clip = LeadingPinnedClipView()
+        clip.postsFrameChangedNotifications = true
+        clip.postsBoundsChangedNotifications = true
+        contentView = clip
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(clipViewDidChange(_:)),
+                           name: NSView.frameDidChangeNotification, object: clip)
+        center.addObserver(self, selector: #selector(clipViewDidChange(_:)),
+                           name: NSView.boundsDidChangeNotification, object: clip)
+    }
+
+    @objc private func clipViewDidChange(_ note: Notification) {
+        fitDocumentWidth()
+    }
+
     override var magnification: CGFloat {
         didSet { fitDocumentWidth() }
     }
@@ -236,11 +271,25 @@ final class ZoomingScrollView: NSScrollView {
         fitDocumentWidth()
     }
 
+    override func layout() {
+        super.layout()
+        fitDocumentWidth()
+    }
+
+    private var isFitting = false
+
     private func fitDocumentWidth() {
-        guard let doc = documentView else { return }
+        guard !isFitting, let doc = documentView else { return }
+        isFitting = true
+        defer { isFitting = false }
         let width = contentView.bounds.width
-        if abs(doc.frame.width - width) > 0.5 {
-            doc.setFrameSize(NSSize(width: width, height: doc.frame.height))
+        if abs(doc.frame.width - width) > 0.5 || doc.frame.origin.x != 0 {
+            doc.frame = NSRect(x: 0, y: doc.frame.origin.y, width: width, height: doc.frame.height)
+        }
+        let origin = contentView.bounds.origin
+        if origin.x != 0 {
+            contentView.setBoundsOrigin(NSPoint(x: 0, y: origin.y))
+            reflectScrolledClipView(contentView)
         }
     }
 
@@ -249,16 +298,27 @@ final class ZoomingScrollView: NSScrollView {
     static func scrollableTextView() -> ZoomingScrollView {
         let scroll = ZoomingScrollView()
         scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = false
         scroll.borderType = .noBorder
         let tv = QuoteAwareTextView(frame: NSRect(origin: .zero, size: scroll.contentSize))
         tv.minSize = NSSize(width: 0, height: 0)
         tv.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         tv.isVerticallyResizable = true
         tv.isHorizontallyResizable = false
-        tv.autoresizingMask = [.width]
+        // No autoresizing: the scroll view sets the width (see above).
+        tv.autoresizingMask = []
         tv.textContainer?.widthTracksTextView = true
         tv.textContainer?.containerSize = NSSize(width: scroll.contentSize.width, height: .greatestFiniteMagnitude)
         scroll.documentView = tv
         return scroll
+    }
+}
+
+/// A clip view that only scrolls up and down.
+private final class LeadingPinnedClipView: NSClipView {
+    override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
+        var rect = super.constrainBoundsRect(proposedBounds)
+        rect.origin.x = 0
+        return rect
     }
 }

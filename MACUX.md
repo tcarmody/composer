@@ -31,6 +31,10 @@ and the app must still look right on 14–25.
   and Notes use a list/detail split inside their mode. The side panel carries an editor, so it
   is wider than a navigation sidebar: min 320, max 800, its width in
   `@AppStorage("draftPanelWidth")` and its visibility in `AppState.isDraftPanelVisible`.
+  Nothing in the panel may need more than 320 pt: a row that does widens the editor with it,
+  and the draft's text wraps past the panel's edges. So the panel's title bar takes a second
+  row when one doesn't fit, and the check panels (Fact-check, Ready, Style) sit under the
+  editor there instead of beside it.
 - **Status:** the stale-backend banner in `MainView` is the pattern for a lasting warning, an
   in-app bar rather than the window subtitle. The draft and note editors should set
   `isDocumentEdited` while they hold unsaved changes.

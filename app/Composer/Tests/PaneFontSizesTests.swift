@@ -130,4 +130,49 @@ private func scratchDefaults() -> UserDefaults {
         scroll.layoutSubtreeIfNeeded()
         #expect(abs(tv.frame.width - scroll.contentView.bounds.width) < 1)
     }
+
+    /// The Draft panel: the editor is made zoomed before it has a size, then the split
+    /// view resizes it while it stays zoomed. The text must wrap inside the visible area
+    /// and start at its leading edge at every width.
+    @MainActor
+    @Test(arguments: [1.15, 1.3, 1.5, 2.0])
+    func zoomedEditorStaysFittedWhenResized(scale: Double) {
+        let scroll = ZoomingScrollView.scrollableTextView()
+        let tv = scroll.documentView as! NSTextView
+        tv.textContainerInset = NSSize(width: 12, height: 16)
+        tv.string = String(repeating: "A long line of draft text that has to wrap. ", count: 200)
+        scroll.magnification = CGFloat(scale)
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 600),
+            styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let host = NSView(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
+        window.contentView = host
+        host.addSubview(scroll)
+
+        for width: CGFloat in [420, 795, 320, 640] {
+            scroll.frame = NSRect(x: 0, y: 0, width: width, height: 500)
+            host.layoutSubtreeIfNeeded()
+            tv.layoutManager?.ensureLayout(for: tv.textContainer!)
+            let visible = scroll.contentView.bounds
+            #expect(abs(visible.width - width / CGFloat(scale)) < 1, "visible width at \(width)")
+            #expect(visible.origin.x == 0, "leading edge at \(width)")
+            #expect(tv.frame.origin.x == 0, "document origin at \(width)")
+            #expect(abs(tv.frame.width - visible.width) < 1, "document width at \(width)")
+            let container = tv.textContainer!.size.width + 2 * tv.textContainerInset.width
+            #expect(container <= visible.width + 1, "wrap width at \(width)")
+            let used = tv.layoutManager!.usedRect(for: tv.textContainer!)
+            #expect(used.maxX + tv.textContainerInset.width <= visible.width + 1, "text extent at \(width)")
+        }
+
+        // Zooming back out, and in again at the same size.
+        for next: CGFloat in [1.0, 1.5] {
+            scroll.magnification = next
+            host.layoutSubtreeIfNeeded()
+            let visible = scroll.contentView.bounds
+            #expect(visible.origin.x == 0, "leading edge at \(next)x")
+            #expect(abs(tv.frame.width - visible.width) < 1, "document width at \(next)x")
+        }
+    }
 }
