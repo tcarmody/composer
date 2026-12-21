@@ -235,7 +235,7 @@ never synced.
 ## Fact-checking a draft
 
 **Fact-check** (`POST /drafts/{id}/factcheck`, streamed) pulls the claims worth checking from the
-draft or the selection, most important first, and checks the first eight. Each one is checked two
+draft or the selection, most important first, and checks the first 15. Each one is checked two
 ways at once:
 
 - **Your library.** Up to six passages, from the draft's own sources first and then the rest of
@@ -251,7 +251,7 @@ When the library bears on a claim, the panel shows that under the verdict ("In y
 Supported", or "Contradicted" with what your source says), each passage labeled **Library** and
 opening its item when clicked. A source of yours that disagrees with the web may simply be out of
 date. At the end the panel says how many claims the library covered and lists any claims past
-the first eight, which weren't checked: select a passage to check those. See
+the first 15, which weren't checked: select a passage to check those. See
 `backend/services/factcheck.py`.
 
 ## Ready to publish?
@@ -270,7 +270,7 @@ appears in the draft:
   Other, or for a publication the checker can't check yet says so instead. Style isn't run
   from here; open Style to run it.
 - **What wasn't checked**, in plain words: a fact-check never run, one made before the latest
-  edit ("out of date"), claims past the first eight, and the style notes above.
+  edit ("out of date"), claims past the first 15, and the style notes above.
 
 **Check** saves the draft, then runs the fact-check only if it's missing or out of date. Click a
 claim to select it in the draft; on the Mac, **Apply** puts in a correction and **Fix** a

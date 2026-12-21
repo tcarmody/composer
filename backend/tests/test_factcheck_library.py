@@ -197,7 +197,7 @@ async def test_without_a_finder_only_the_web_is_asked(use):
 
 
 async def test_claims_past_the_cap_are_reported_unchecked(use):
-    claims = [f"Claim number {i}" for i in range(11)]
+    claims = [f"Claim number {i}" for i in range(factcheck.MAX_CLAIMS + 3)]
     provider = use(RoutingProvider(claims))
     events = await run(None)
     assert len(events[0].claims) == factcheck.MAX_CLAIMS
