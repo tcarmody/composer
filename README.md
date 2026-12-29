@@ -147,6 +147,11 @@ that changed. Applying is refused if the draft has changed since the check.
 It uses the Anthropic key from Settings; a Gemini key there offers the Gemini
 models as well. `STYLE_PLAN` sets the default models (see `.env.example`).
 
+One of the mechanical fixes sets straight quotation marks and apostrophes curly ("won't"
+becomes “won’t”), leaving code, link addresses, and measures like 5'10" as typed. Item
+summaries get the same fix as they are written. On the Mac, Format > Convert Straight
+Quotes to Smart Quotes does it on its own, for the selection or the whole draft.
+
 **A draft's publication** (The Batch, Data Points, Andrew's letter, or Other) chooses which
 checks it gets: the menu beside Draft/Final sets it, and a draft compiled from a collection
 starts with the collection's (set in the collection's header). A new draft has none, and a

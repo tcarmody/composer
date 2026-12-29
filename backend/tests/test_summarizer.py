@@ -45,7 +45,7 @@ async def test_a_summary_gets_the_data_points_fixes(canned):
     assert result.headline == "Nvidia ships 24GB card for U.S. developers"
     assert result.summary == (
         "Nvidia released a card with 24GB of memory in the U.S. The company said it was "
-        '30% faster and quoted a partner: "we tested 3 cards in the US." '
+        "30% faster and quoted a partner: “we tested 3 cards in the US.” "
         "It costs $3 per million input tokens to run the bundled model."
     )
     assert result.key_points == [

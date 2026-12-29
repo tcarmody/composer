@@ -127,10 +127,26 @@ def test_applying_writes_the_fixes_and_keeps_the_formatting(client):
     assert r.json()["not_applied"] == []
     body = client.get(f"/drafts/{draft_id}").json()["body"]
     assert "95 percent" in body and "US regulators" in body
-    for kept in ("# GPT-6 arrives", "## What's new", "**Why it matters:**", "*very*",
+    for kept in ("# GPT-6 arrives", "## What’s new", "**Why it matters:**", "*very*",
                  "developers\\_who", "- It costs less.",
                  "[the benchmark](https://example.com/b)"):
         assert kept in body
+
+
+def test_straight_quotes_become_curly_ones(client):
+    draft_id = make_draft(client, body=(
+        "# GPT-6 arrives\n\n"
+        "OpenAI's model \"won't **ever** leak\" a customer's data, the company said in "
+        "[its \"trust\" post](https://example.com/it's?q=\"a\").\n"))
+    done = check(client, draft_id, use_model=False)
+    assert {f["rule_id"] for f in done["fixes"]} == {"straight-quotes"}
+    r = client.post(f"/drafts/{draft_id}/style/apply")
+    assert r.status_code == 200, r.text
+    assert r.json()["not_applied"] == []
+    assert client.get(f"/drafts/{draft_id}").json()["body"] == (
+        "# GPT-6 arrives\n\n"
+        "OpenAI’s model “won’t **ever** leak” a customer’s data, the company said in "
+        "[its “trust” post](https://example.com/it's?q=\"a\").\n")
 
 
 def test_an_undone_fix_is_not_applied(client):
