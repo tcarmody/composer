@@ -40,11 +40,11 @@ package = false
 # carries its own pin for when it's installed by itself; this keeps that pin from
 # holding Composer back when the ingest contract moves ahead of it.
 override-dependencies = [
-    "dpcommon[google] @ https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.7.0.tar.gz",
+    "dpcommon[google] @ https://github.com/tcarmody/datapoints-common/archive/1fcdc39db0c910049f81e7a5eb0deeb77ec5e92d.tar.gz",
 ]
 
 [tool.uv.sources]
-dpcommon = { url = "https://github.com/tcarmody/datapoints-common/archive/refs/tags/v0.7.0.tar.gz" }
+dpcommon = { url = "https://github.com/tcarmody/datapoints-common/archive/1fcdc39db0c910049f81e7a5eb0deeb77ec5e92d.tar.gz" }
 batchstyle = { path = "vendor/style", editable = true }
 
 [tool.pytest.ini_options]
