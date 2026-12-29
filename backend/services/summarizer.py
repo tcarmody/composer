@@ -6,18 +6,30 @@ instructions cached), and the parser all come from dpcommon, so a summary made
 here reads like one made in DataPoints. Edit the prompts in datapoints-common.
 Unlike DataPoints there's no critic pass or cache; and a reply that isn't the
 JSON asked for is refused rather than recovered from prose.
+
+The prompts carry the Data Points style guide's sentence rules, and what comes
+back gets the style tool's automatic fixes under the Data Points profile
+(`batchstyle.autofix`: no model, and no flags, since nobody reviews a summary).
+An item has no publication of its own, so the profile is always Data Points,
+the publication the prompts write for.
 """
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 
 from dpcommon import summarize as shared
 
 from . import llm
 
+logger = logging.getLogger(__name__)
+
 TIMEOUT = 60.0
 MIN_CONTENT_CHARS = 200
+
+# The style tool's profile whose automatic fixes a summary gets (vendor/style/profiles).
+STYLE_PROFILE = "data-points"
 
 
 class SummarizeError(Exception):
@@ -31,6 +43,21 @@ class ArticleSummary:
     key_points: list[str]
     content_type: str | None
     model_used: str
+
+
+def house_style(text: str) -> str:
+    """`text` with the Data Points profile's automatic fixes applied. The fixes are a
+    finish, not the summary: a checkout without the style submodule, or a fault in the
+    tool, leaves the text as the model wrote it."""
+    try:
+        from batchstyle import autofix
+    except ImportError:
+        return text
+    try:
+        return autofix.apply(text, STYLE_PROFILE)
+    except Exception:
+        logger.exception("The style fixes failed on a summary; leaving it as written")
+        return text
 
 
 async def summarize_article(
@@ -68,9 +95,9 @@ async def summarize_article(
         raise SummarizeError("Summarizer response missing headline or summary.")
     parsed = shared.parse_summary(response.text, title)
     return ArticleSummary(
-        headline=parsed.headline,
-        summary=parsed.summary,
-        key_points=parsed.key_points,
+        headline=house_style(parsed.headline),
+        summary=house_style(parsed.summary),
+        key_points=[house_style(point) for point in parsed.key_points],
         content_type=parsed.content_type,
         model_used=response.model,
     )
