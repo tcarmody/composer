@@ -480,6 +480,16 @@ private struct AISettingsPane: View {
 private struct AppearanceSettingsPane: View {
     @EnvironmentObject private var app: AppState
 
+    /// The Typefaces picker's selection: a type theme, or nil for Advanced.
+    private var typeChoice: Binding<TypeTheme?> {
+        Binding(
+            get: { app.customTypeface ? nil : app.typeTheme },
+            set: { choice in
+                if let choice { app.typeTheme = choice }
+                app.customTypeface = choice == nil
+            })
+    }
+
     var body: some View {
         Form {
             Section("Theme") {
@@ -502,12 +512,27 @@ private struct AppearanceSettingsPane: View {
                 .pickerStyle(.segmented)
             }
 
-            Section("Type") {
-                Picker("Typeface", selection: $app.typeface) {
-                    ForEach(AppTypeface.allCases) { f in
-                        Text(f.label).tag(f)
+            Section {
+                Picker("Typefaces", selection: typeChoice) {
+                    ForEach(TypeTheme.allCases) { t in
+                        Text(t.label).tag(TypeTheme?.some(t))
+                    }
+                    Divider()
+                    Text("Advanced").tag(TypeTheme?.none)
+                }
+                if app.customTypeface {
+                    Picker("Typeface", selection: $app.typeface) {
+                        ForEach(AppTypeface.choices) { f in
+                            Text(f.label).tag(f)
+                        }
                     }
                 }
+            } header: {
+                Text("Type")
+            } footer: {
+                Text(app.customTypeface
+                     ? "One typeface for the panes and the draft text."
+                     : "\(app.typeTheme.description). Row titles and draft headings take the headline face.")
             }
         }
         .formStyle(.grouped)

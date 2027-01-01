@@ -15,7 +15,11 @@ private struct ComposerThemeKey: EnvironmentKey {
 }
 
 private struct ComposerTypefaceKey: EnvironmentKey {
-    static let defaultValue: AppTypeface = .system
+    static let defaultValue: AppTypeface = .theme
+}
+
+private struct ComposerTypeThemeKey: EnvironmentKey {
+    static let defaultValue: TypeTheme = .default
 }
 
 private struct ComposerDensityKey: EnvironmentKey {
@@ -33,6 +37,11 @@ extension EnvironmentValues {
         set { self[ComposerTypefaceKey.self] = newValue }
     }
 
+    var composerTypeTheme: TypeTheme {
+        get { self[ComposerTypeThemeKey.self] }
+        set { self[ComposerTypeThemeKey.self] = newValue }
+    }
+
     var composerDensity: ListDensity {
         get { self[ComposerDensityKey.self] }
         set { self[ComposerDensityKey.self] = newValue }
@@ -46,11 +55,13 @@ extension View {
     func composerAppearance(
         theme: AppTheme,
         typeface: AppTypeface,
+        typeTheme: TypeTheme = .default,
         density: ListDensity
     ) -> some View {
         self
             .environment(\.composerTheme, theme)
             .environment(\.composerTypeface, typeface)
+            .environment(\.composerTypeTheme, typeTheme)
             .environment(\.composerDensity, density)
         // No `.tint` and no appearance override here. A theme paints the
         // article, the editor and the lists (`composerSurface`); the title
@@ -174,7 +185,7 @@ extension AppTheme {
 
 extension AppTypeface {
     /// The title line of a row in Library, Notes, Drafts, and Collections.
-    var rowTitle: Font { font(size: 13).weight(.medium) }
+    var rowTitle: Font { self == .theme ? font(size: 13, title: true) : font(size: 13).weight(.medium) }
 
     /// Body copy in article and transcript views.
     var readingBody: Font { font(size: 14) }

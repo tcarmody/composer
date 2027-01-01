@@ -186,6 +186,31 @@ struct PaneMinimumTests {
     }
 }
 
+// Type themes (DPUI): the pairing behind "From the Typefaces Theme".
+@Suite struct TypeThemeTests {
+    @Test func themeFacesResolve() {
+        #expect(BundledFont.registerAll())
+        #expect(TypeTheme.frontPage.textNSFont(size: 14).familyName == "Newsreader")
+        #expect(TypeTheme.frontPage.headlineNSFont(size: 21).familyName == "Libre Franklin")
+        #expect(TypeTheme.bulletin.headlineNSFont(size: 21).familyName == "Schibsted Grotesk")
+        #expect(TypeTheme.metro.textNSFont(size: 14).familyName == "Avenir")
+        #expect(TypeTheme.wire.textNSFont(size: 14).familyName == "Charter")
+    }
+
+    @Test func draftHeadingsTakeTheHeadlineFace() {
+        BundledFont.registerAll()
+        let body = AppTypeface.theme.nsFont(size: 14, theme: .frontPage)
+        let heading = AppTypeface.theme.nsFont(size: 21, weight: .semibold, theme: .frontPage)
+        #expect(body.familyName == "Newsreader")
+        #expect(heading.familyName == "Libre Franklin")
+    }
+
+    @Test func thePickerOffersSingleFacesOnly() {
+        #expect(!AppTypeface.choices.contains(.theme))
+        #expect(AppTypeface.choices.contains(.system))
+    }
+}
+
 // Reading faces bundled in DPUI (BLUESKY.md item 14).
 @Suite struct ReadingFaceTests {
     @Test func bundledFacesResolveToTheirFamily() {

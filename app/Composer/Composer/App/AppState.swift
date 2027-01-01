@@ -31,13 +31,35 @@ final class AppState: ObservableObject {
     @Published var listDensity: ListDensity = AppearanceDefaults.loadDensity() {
         didSet { UserDefaults.standard.set(listDensity.rawValue, forKey: "listDensity") }
     }
+    /// The single face chosen under Advanced. Kept, but unused, with a type theme.
     @Published var typeface: AppTypeface = AppearanceDefaults.loadTypeface() {
         didSet {
             UserDefaults.standard.set(typeface.rawValue, forKey: "appTypeface")
-            Typography.currentTypeface = typeface
-            draftsModel.reloadEditorTypeface()
-            // NotesModel reload is on-demand via re-selection.
+            applyTypefaces()
         }
+    }
+    @Published var typeTheme: TypeTheme = AppearanceDefaults.loadTypeTheme() {
+        didSet {
+            UserDefaults.standard.set(typeTheme.rawValue, forKey: "typeTheme")
+            applyTypefaces()
+        }
+    }
+    /// The Typefaces setting's Advanced choice: `typeface` replaces the theme.
+    @Published var customTypeface: Bool = AppearanceDefaults.loadCustomTypeface() {
+        didSet {
+            UserDefaults.standard.set(customTypeface, forKey: "customTypeface")
+            applyTypefaces()
+        }
+    }
+    /// What the panes and the editor are set in: the type theme, or the
+    /// single typeface under Advanced.
+    var effectiveTypeface: AppTypeface { customTypeface ? typeface : .theme }
+
+    private func applyTypefaces() {
+        Typography.currentTypeface = effectiveTypeface
+        Typography.currentTypeTheme = typeTheme
+        draftsModel.reloadEditorTypeface()
+        // NotesModel reload is on-demand via re-selection.
     }
     @Published var smartQuotesAutoConvert: Bool = AppState.loadSmartQuotesPref() {
         didSet { UserDefaults.standard.set(smartQuotesAutoConvert, forKey: "smartQuotesAutoConvert") }
@@ -66,7 +88,8 @@ final class AppState: ObservableObject {
     init() {
         self.draftsModel = DraftsModel(api: api)
         draftsModel.openElsewhere = { [weak self] id in self?.surfaceDraftWindowIfOpen(id) ?? false }
-        Typography.currentTypeface = AppearanceDefaults.loadTypeface()
+        Typography.currentTypeface = AppearanceDefaults.loadCustomTypeface() ? AppearanceDefaults.loadTypeface() : .theme
+        Typography.currentTypeTheme = AppearanceDefaults.loadTypeTheme()
         api.apiKey = apiKey.isEmpty ? nil : apiKey
         supervisor.objectWillChange
             .sink { [weak self] in self?.objectWillChange.send() }

@@ -57,7 +57,8 @@ struct ComposerApp: App {
             .environmentObject(appState.fontSizes)
             .composerAppearance(
                 theme: appState.theme,
-                typeface: appState.typeface,
+                typeface: appState.effectiveTypeface,
+                typeTheme: appState.typeTheme,
                 density: appState.listDensity
             )
     }
