@@ -247,4 +247,3 @@ enum AppearanceDefaults {
         UserDefaults.standard.bool(forKey: "customTypeface")
     }
 }
-}
