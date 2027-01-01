@@ -52,6 +52,7 @@ struct RichContentView: NSViewRepresentable {
         let attr = RichContentRenderer.render(content)
             .applying(textColor: NSColor(theme.textColor))
             .scalingFonts(by: scale)
+            .withReadingLineSpacing()
         tv.textStorage?.setAttributedString(attr)
         tv.lastRenderedScale = scale
         tv.lastRenderedContent = content
@@ -66,7 +67,7 @@ extension RichContentView {
     /// for SwiftUI to align to, so a bullet beside it needs this to sit on
     /// the first line.
     static func firstLine(of content: String, scale: CGFloat) -> (font: NSFont, baseline: CGFloat)? {
-        let attr = RichContentRenderer.render(content).scalingFonts(by: scale)
+        let attr = RichContentRenderer.render(content).scalingFonts(by: scale).withReadingLineSpacing()
         guard attr.length > 0,
               let font = attr.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
         else { return nil }
@@ -103,6 +104,31 @@ struct BulletedRichContent: View {
                     line?.baseline ?? dimensions[.top]
                 }
         }
+    }
+}
+
+extension NSAttributedString {
+    /// Room between the lines of read-only text. The theme text faces
+    /// (Newsreader most of all) set their lines close, which is hard to read
+    /// in a long summary. Paragraphs that already carry a line height of
+    /// their own, as imported HTML does, are left alone.
+    func withReadingLineSpacing(_ fraction: CGFloat = 0.3) -> NSAttributedString {
+        guard length > 0 else { return self }
+        let mut = NSMutableAttributedString(attributedString: self)
+        let full = NSRange(location: 0, length: mut.length)
+        mut.enumerateAttribute(.paragraphStyle, in: full, options: []) { value, range, _ in
+            let current = value as? NSParagraphStyle
+            if let current, current.lineSpacing != 0 || current.lineHeightMultiple != 0
+                || current.minimumLineHeight != 0 || current.maximumLineHeight != 0 {
+                return
+            }
+            let style = (current?.mutableCopy() as? NSMutableParagraphStyle) ?? NSMutableParagraphStyle()
+            let size = (mut.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont)?.pointSize
+                ?? NSFont.systemFontSize
+            style.lineSpacing = (size * fraction).rounded()
+            mut.addAttribute(.paragraphStyle, value: style, range: range)
+        }
+        return mut
     }
 }
 
