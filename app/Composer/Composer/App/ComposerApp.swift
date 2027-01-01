@@ -58,6 +58,7 @@ struct ComposerApp: App {
             .composerAppearance(
                 theme: appState.theme,
                 typeface: appState.typeface,
+                typeTheme: appState.typeTheme,
                 density: appState.listDensity
             )
     }

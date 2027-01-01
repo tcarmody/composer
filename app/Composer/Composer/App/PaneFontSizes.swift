@@ -197,12 +197,19 @@ private struct PaneStyleFont: ViewModifier {
 private struct PaneTypefaceFont: ViewModifier {
     @Environment(\.paneFontScale) private var scale
     @Environment(\.composerTypeface) private var typeface
+    @Environment(\.composerTypeTheme) private var typeTheme
     let size: CGFloat
     let weight: Font.Weight?
 
     func body(content: Content) -> some View {
-        let font = typeface.font(size: size * scale)
-        content.font(weight.map { font.weight($0) } ?? font)
+        if typeface == .theme {
+            // A weighted line is a title: it takes the theme's headline face
+            // at the theme's own weight. The rest is the theme's text face.
+            content.font(typeface.font(size: size * scale, title: weight != nil, theme: typeTheme))
+        } else {
+            let font = typeface.font(size: size * scale)
+            content.font(weight.map { font.weight($0) } ?? font)
+        }
     }
 }
 

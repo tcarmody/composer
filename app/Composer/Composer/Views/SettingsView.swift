@@ -502,12 +502,21 @@ private struct AppearanceSettingsPane: View {
                 .pickerStyle(.segmented)
             }
 
-            Section("Type") {
+            Section {
+                Picker("Typefaces", selection: $app.typeTheme) {
+                    ForEach(TypeTheme.allCases) { t in
+                        Text(t.label).tag(t)
+                    }
+                }
                 Picker("Typeface", selection: $app.typeface) {
                     ForEach(AppTypeface.allCases) { f in
                         Text(f.label).tag(f)
                     }
                 }
+            } header: {
+                Text("Type")
+            } footer: {
+                Text("\(app.typeTheme.description). Typefaces sets titles, headings and text together; choosing a single typeface replaces both.")
             }
         }
         .formStyle(.grouped)

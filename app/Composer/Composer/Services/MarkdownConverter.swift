@@ -1,4 +1,5 @@
 import AppKit
+import DPUI
 import Foundation
 
 enum ParagraphKind: String {
@@ -23,7 +24,8 @@ enum Typography {
     static let heading2Size: CGFloat = 21
     static let heading3Size: CGFloat = 17
 
-    static var currentTypeface: AppTypeface = .system
+    static var currentTypeface: AppTypeface = .theme
+    static var currentTypeTheme: TypeTheme = .default
 
     static func font(for kind: ParagraphKind) -> NSFont {
         switch kind {

@@ -39,6 +39,13 @@ final class AppState: ObservableObject {
             // NotesModel reload is on-demand via re-selection.
         }
     }
+    @Published var typeTheme: TypeTheme = AppearanceDefaults.loadTypeTheme() {
+        didSet {
+            UserDefaults.standard.set(typeTheme.rawValue, forKey: "typeTheme")
+            Typography.currentTypeTheme = typeTheme
+            draftsModel.reloadEditorTypeface()
+        }
+    }
     @Published var smartQuotesAutoConvert: Bool = AppState.loadSmartQuotesPref() {
         didSet { UserDefaults.standard.set(smartQuotesAutoConvert, forKey: "smartQuotesAutoConvert") }
     }
@@ -67,6 +74,10 @@ final class AppState: ObservableObject {
         self.draftsModel = DraftsModel(api: api)
         draftsModel.openElsewhere = { [weak self] id in self?.surfaceDraftWindowIfOpen(id) ?? false }
         Typography.currentTypeface = AppearanceDefaults.loadTypeface()
+        Typography.currentTypeTheme = AppearanceDefaults.loadTypeTheme()
+        // Keep the theme once it is in use, so a later choice of the system
+        // typeface is read back as a choice.
+        UserDefaults.standard.set(Typography.currentTypeTheme.rawValue, forKey: "typeTheme")
         api.apiKey = apiKey.isEmpty ? nil : apiKey
         supervisor.objectWillChange
             .sink { [weak self] in self?.objectWillChange.send() }
