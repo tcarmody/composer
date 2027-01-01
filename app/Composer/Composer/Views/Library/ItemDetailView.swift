@@ -69,7 +69,7 @@ struct ItemDetailView: View {
                         sendableText: item.keyPoints.map { "- \($0)" }.joined(separator: "\n"),
                         item: item
                     ) {
-                        VStack(alignment: .leading, spacing: Spacing.small) {
+                        VStack(alignment: .leading, spacing: Spacing.medium) {
                             ForEach(Array(item.keyPoints.enumerated()), id: \.offset) { _, kp in
                                 BulletedRichContent(content: kp, hasCurrentDraft: app.hasCurrentDraft) { kind, text in
                                     app.quoteAs(kind: kind, selection: text, source: item.quoteSource)
