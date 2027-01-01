@@ -43,7 +43,50 @@ enum RichContentRenderer {
             .documentType: NSAttributedString.DocumentType.html,
             .characterEncoding: String.Encoding.utf8.rawValue,
         ]
-        return try? NSAttributedString(data: data, options: options, documentAttributes: nil)
+        guard let imported = try? NSAttributedString(data: data, options: options, documentAttributes: nil)
+        else { return nil }
+        return applyingTypeface(to: imported)
+    }
+
+    /// `NSFontManager`'s number for bold (its scale runs 0 to 15; 11 is extra bold).
+    private static let boldWeight = 9
+
+    /// Imported HTML comes back in the system face. This sets it in the app's
+    /// typeface instead, as Markdown content already is: headings in the
+    /// headline face, everything else in the text face, keeping each run's
+    /// size, bold and italic. Code stays monospaced.
+    static func applyingTypeface(
+        to imported: NSAttributedString,
+        typeface: AppTypeface = Typography.currentTypeface
+    ) -> NSAttributedString {
+        guard imported.length > 0 else { return imported }
+        let mut = NSMutableAttributedString(attributedString: imported)
+        let full = NSRange(location: 0, length: mut.length)
+        mut.enumerateAttribute(.font, in: full, options: []) { value, range, _ in
+            guard let font = value as? NSFont else { return }
+            let traits = font.fontDescriptor.symbolicTraits
+            guard !traits.contains(.monoSpace) else { return }
+            let bold = traits.contains(.bold)
+            let heading = bold && font.pointSize > Typography.bodySize + 1
+            var face = typeface.nsFont(size: font.pointSize, weight: heading ? .semibold : .regular)
+            if heading {
+                // A subheading inside an article stops at bold, as in Reader;
+                // the theme's extra bold is for the headline above it.
+                let manager = NSFontManager.shared
+                if manager.weight(of: face) > Self.boldWeight, let family = face.familyName,
+                   let bolder = manager.font(
+                       withFamily: family, traits: .boldFontMask, weight: Self.boldWeight, size: face.pointSize) {
+                    face = bolder
+                }
+            } else if bold {
+                face = NSFontManager.shared.convert(face, toHaveTrait: .boldFontMask)
+            }
+            if traits.contains(.italic) {
+                face = NSFontManager.shared.convert(face, toHaveTrait: .italicFontMask)
+            }
+            mut.addAttribute(.font, value: face, range: range)
+        }
+        return mut
     }
 
     private static func stripScriptsAndHandlers(_ html: String) -> String {

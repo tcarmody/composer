@@ -44,3 +44,28 @@ import Testing
         #expect(style.lineSpacing == 0)
     }
 }
+
+@Suite @MainActor struct ImportedHTMLTypefaceTests {
+    @Test func htmlTextTakesTheAppTypefaceAndCodeStaysMonospaced() throws {
+        let mono = NSFont.monospacedSystemFont(ofSize: 14, weight: .regular)
+        let imported = NSMutableAttributedString(
+            string: "Body ", attributes: [.font: NSFont.systemFont(ofSize: 14)])
+        imported.append(NSAttributedString(string: "code", attributes: [.font: mono]))
+
+        let out = RichContentRenderer.applyingTypeface(to: imported, typeface: .georgia)
+        let body = try #require(out.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)
+        let code = try #require(out.attribute(.font, at: 5, effectiveRange: nil) as? NSFont)
+        #expect(body.familyName == "Georgia")
+        #expect(body.pointSize == 14)
+        #expect(code.fontDescriptor.symbolicTraits.contains(.monoSpace))
+    }
+
+    @Test func boldTextStaysBold() throws {
+        let imported = NSAttributedString(
+            string: "Strong", attributes: [.font: NSFont.boldSystemFont(ofSize: 14)])
+        let out = RichContentRenderer.applyingTypeface(to: imported, typeface: .georgia)
+        let font = try #require(out.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)
+        #expect(font.familyName == "Georgia")
+        #expect(font.fontDescriptor.symbolicTraits.contains(.bold))
+    }
+}
