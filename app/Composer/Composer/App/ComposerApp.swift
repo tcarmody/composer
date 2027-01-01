@@ -11,7 +11,7 @@ struct ComposerApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             // ComposerLinkHandler reads AppState from the environment, so it sits
             // inside themed(...), which provides it; outside, SwiftUI stops the app.
             themed(
