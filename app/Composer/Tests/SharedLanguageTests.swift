@@ -205,11 +205,9 @@ struct PaneMinimumTests {
         #expect(heading.familyName == "Libre Franklin")
     }
 
-    @Test func savedTypefaceCarriesOver() {
-        #expect(AppearanceDefaults.typeface(stored: nil, hasTypeTheme: false) == .theme)
-        #expect(AppearanceDefaults.typeface(stored: "system", hasTypeTheme: false) == .theme)
-        #expect(AppearanceDefaults.typeface(stored: "system", hasTypeTheme: true) == .system)
-        #expect(AppearanceDefaults.typeface(stored: "charter", hasTypeTheme: false) == .charter)
+    @Test func thePickerOffersSingleFacesOnly() {
+        #expect(!AppTypeface.choices.contains(.theme))
+        #expect(AppTypeface.choices.contains(.system))
     }
 }
 

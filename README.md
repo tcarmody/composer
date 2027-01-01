@@ -20,8 +20,9 @@ with a copy on Railway that the Mac syncs to and that serves the web app.
 - **Typefaces:** Settings > Appearance > Typefaces picks a type theme (`TypeTheme` in DPUI, shared with
   Reader): Front Page (Libre Franklin over Newsreader, the default), Bulletin, Wire, Standard, Metro and
   Paperback. Row titles and draft headings take the theme's headline face; reading panes and draft text take
-  its text face. Typeface, below it, replaces both with a single face: besides the faces macOS ships, it
-  offers EB Garamond and Courier Prime. The bundled faces ship inside DPUI (`BundledFont`) and are registered
+  its text face. The picker's last choice, Advanced, shows a Typeface picker that replaces both with a single face: besides
+  the faces macOS ships, it offers EB Garamond and Courier Prime. A typeface saved before type themes applies
+  only under Advanced. The bundled faces ship inside DPUI (`BundledFont`) and are registered
   when the app starts.
 - **Quotes from DataPoints:** DataPoints' Quote to Draft opens a `composer://quote?text=…&url=…&title=…&item=…`
   link. The Mac app appends the passage to the current draft as a blockquote with its citation (a new

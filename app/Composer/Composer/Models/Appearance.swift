@@ -33,8 +33,9 @@ enum AppTheme: String, Codable, CaseIterable, Identifiable, Sendable {
 // ListDensity lives in DPUI (datapoints-common), shared with DataPoints.
 
 enum AppTypeface: String, Codable, CaseIterable, Identifiable, Sendable {
-    /// The faces of the chosen type theme (the default): its headline face
-    /// for titles and headings, its text face for everything else.
+    /// The faces of the chosen type theme: its headline face for titles and
+    /// headings, its text face for everything else. Not offered in the
+    /// picker; it is what applies unless the Typefaces setting is Advanced.
     case theme
     case system
     case newYork
@@ -56,9 +57,12 @@ enum AppTypeface: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
+    /// The faces the Typeface picker offers.
+    static var choices: [AppTypeface] { allCases.filter { $0 != .theme } }
+
     var label: String {
         switch self {
-        case .theme: return "From the Typefaces Theme"
+        case .theme: return "Type Theme"
         case .system: return "System (San Francisco)"
         case .newYork: return "New York"
         case .helveticaNeue: return "Helvetica Neue"
@@ -231,19 +235,16 @@ enum AppearanceDefaults {
         UserDefaults.standard.string(forKey: "typeTheme").flatMap(TypeTheme.init(rawValue:)) ?? .default
     }
 
+    /// The Typeface picker's saved choice, used only under Advanced.
     static func loadTypeface() -> AppTypeface {
-        typeface(
-            stored: UserDefaults.standard.string(forKey: "appTypeface"),
-            hasTypeTheme: UserDefaults.standard.string(forKey: "typeTheme") != nil)
+        let stored = UserDefaults.standard.string(forKey: "appTypeface").flatMap(AppTypeface.init(rawValue:))
+        return stored == .theme ? .system : (stored ?? .system)
     }
 
-    /// The typeface to start with, from what was saved. Before type themes
-    /// the default was the system font, so a saved "system" from then (no
-    /// type theme saved yet) moves to the theme; any other choice was the
-    /// person's own and stays.
-    static func typeface(stored: String?, hasTypeTheme: Bool) -> AppTypeface {
-        guard let stored, let face = AppTypeface(rawValue: stored) else { return .theme }
-        if face == .system && !hasTypeTheme { return .theme }
-        return face
+    /// Whether the Typefaces setting is on Advanced. Off unless chosen, so a
+    /// typeface saved before type themes doesn't override the theme.
+    static func loadCustomTypeface() -> Bool {
+        UserDefaults.standard.bool(forKey: "customTypeface")
     }
+}
 }
