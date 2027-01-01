@@ -156,6 +156,10 @@ becomes “won’t”), leaving code, link addresses, and measures like 5'10" as
 summaries get the same fix as they are written. On the Mac, Format > Convert Straight
 Quotes to Smart Quotes does it on its own, for the selection or the whole draft.
 
+Both editors also curl a quotation mark or apostrophe as you type it, in notes and drafts,
+and leave code as typed. On the Mac, Settings > Editor turns this off; Undo in the web
+editor removes the mark.
+
 **A draft's publication** (The Batch, Data Points, Andrew's letter, or Other) chooses which
 checks it gets: the menu beside Draft/Final sets it, and a draft compiled from a collection
 starts with the collection's (set in the collection's header). A new draft has none, and a

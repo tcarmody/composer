@@ -15,6 +15,7 @@ import { FactCheckPanel } from './FactCheckPanel'
 import { ReadyPanel } from './ReadyPanel'
 import { HistoryPanel } from './HistoryPanel'
 import { StylePanel } from './StylePanel'
+import { curlTypedQuotes } from '../lib/smartQuotes'
 
 interface Props {
   draftId: string | null
@@ -401,6 +402,7 @@ export function DraftEditor({ draftId, onDeleted, focusRequest, onOpenItem }: Pr
           ref={textareaRef}
           value={body}
           onChange={(e) => setBody(e.target.value)}
+          onKeyDown={curlTypedQuotes}
           readOnly={readOnly}
           onContextMenu={openContextMenu}
           spellCheck

@@ -548,7 +548,7 @@ private struct EditorSettingsPane: View {
         Form {
             Section("Smart Quotes") {
                 Toggle("Convert straight quotes automatically", isOn: $app.smartQuotesAutoConvert)
-                Text("When a note, story, or other document is sent to a draft, straight quotes (\") are converted to curly quotes (\u{201C}\u{201D}).")
+                Text("Straight quotes (\") become curly quotes (\u{201C}\u{201D}) as you type in a note or a draft, and when a note, story, or other document is sent to a draft. Code is left as typed.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
