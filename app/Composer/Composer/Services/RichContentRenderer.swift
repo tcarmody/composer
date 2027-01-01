@@ -43,7 +43,38 @@ enum RichContentRenderer {
             .documentType: NSAttributedString.DocumentType.html,
             .characterEncoding: String.Encoding.utf8.rawValue,
         ]
-        return try? NSAttributedString(data: data, options: options, documentAttributes: nil)
+        guard let imported = try? NSAttributedString(data: data, options: options, documentAttributes: nil)
+        else { return nil }
+        return applyingTypeface(to: imported)
+    }
+
+    /// Imported HTML comes back in the system face. This sets it in the app's
+    /// typeface instead, as Markdown content already is: headings in the
+    /// headline face, everything else in the text face, keeping each run's
+    /// size, bold and italic. Code stays monospaced.
+    static func applyingTypeface(
+        to imported: NSAttributedString,
+        typeface: AppTypeface = Typography.currentTypeface
+    ) -> NSAttributedString {
+        guard imported.length > 0 else { return imported }
+        let mut = NSMutableAttributedString(attributedString: imported)
+        let full = NSRange(location: 0, length: mut.length)
+        mut.enumerateAttribute(.font, in: full, options: []) { value, range, _ in
+            guard let font = value as? NSFont else { return }
+            let traits = font.fontDescriptor.symbolicTraits
+            guard !traits.contains(.monoSpace) else { return }
+            let bold = traits.contains(.bold)
+            let heading = bold && font.pointSize > Typography.bodySize + 1
+            var face = typeface.nsFont(size: font.pointSize, weight: heading ? .semibold : .regular)
+            if bold && !heading {
+                face = NSFontManager.shared.convert(face, toHaveTrait: .boldFontMask)
+            }
+            if traits.contains(.italic) {
+                face = NSFontManager.shared.convert(face, toHaveTrait: .italicFontMask)
+            }
+            mut.addAttribute(.font, value: face, range: range)
+        }
+        return mut
     }
 
     private static func stripScriptsAndHandlers(_ html: String) -> String {
