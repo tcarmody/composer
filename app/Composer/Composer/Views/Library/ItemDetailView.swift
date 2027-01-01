@@ -69,13 +69,10 @@ struct ItemDetailView: View {
                         sendableText: item.keyPoints.map { "- \($0)" }.joined(separator: "\n"),
                         item: item
                     ) {
-                        VStack(alignment: .leading, spacing: Spacing.small) {
+                        VStack(alignment: .leading, spacing: Spacing.medium) {
                             ForEach(Array(item.keyPoints.enumerated()), id: \.offset) { _, kp in
-                                HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
-                                    Text("•").foregroundStyle(.secondary)
-                                    RichContentView(content: kp, hasCurrentDraft: app.hasCurrentDraft) { kind, text in
-                                        app.quoteAs(kind: kind, selection: text, source: item.quoteSource)
-                                    }
+                                BulletedRichContent(content: kp, hasCurrentDraft: app.hasCurrentDraft) { kind, text in
+                                    app.quoteAs(kind: kind, selection: text, source: item.quoteSource)
                                 }
                             }
                         }
@@ -94,7 +91,9 @@ struct ItemDetailView: View {
                 }
                 if let content = item.content, !content.isEmpty {
                     section("Full text") {
-                        RichContentView(content: content, hasCurrentDraft: app.hasCurrentDraft) { kind, text in
+                        RichContentView(
+                            content: RichContentRenderer.removingRepeatedTitle(from: content, title: item.title),
+                            hasCurrentDraft: app.hasCurrentDraft) { kind, text in
                             app.quoteAs(kind: kind, selection: text, source: item.quoteSource)
                         }
                     }

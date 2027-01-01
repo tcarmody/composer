@@ -65,3 +65,47 @@ enum RichContentRenderer {
         return s
     }
 }
+
+extension RichContentRenderer {
+    /// Content without its own copy of the headline.
+    ///
+    /// Publishers often open the article body with the title as an `<h1>` or
+    /// `<h2>` (or, in Markdown, a `#` line). The item view already shows the
+    /// title above the text, so the first such heading near the top that says
+    /// the same thing is dropped. Same rule as Reader's.
+    static func removingRepeatedTitle(from content: String, title: String) -> String {
+        let wanted = comparable(title)
+        guard wanted.count >= 4 else { return content }
+        let text = content as NSString
+        let top = NSRange(location: 0, length: min(text.length, 6000))
+        let patterns: [(String, NSRegularExpression.Options)] = [
+            (#"<h([12])\b[^>]*>(.*?)</h\1\s*>"#, [.caseInsensitive, .dotMatchesLineSeparators]),
+            (#"^[ \t]*(#{1,2})[ \t]+(.+?)[ \t]*#*[ \t]*(?:\r?\n|$)"#, [.anchorsMatchLines]),
+        ]
+        for (pattern, options) in patterns {
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else { continue }
+            for match in regex.matches(in: content, range: top) {
+                let heading = comparable(text.substring(with: match.range(at: 2)))
+                guard sameHeadline(heading, wanted) else { continue }
+                return text.replacingCharacters(in: match.range, with: "")
+            }
+        }
+        return content
+    }
+
+    /// Two headlines match when they are equal, or when one opens with the
+    /// other (a feed title with " | Site Name" after it, say).
+    private static func sameHeadline(_ a: String, _ b: String) -> Bool {
+        if a == b { return true }
+        let (short, long) = a.count < b.count ? (a, b) : (b, a)
+        return short.count >= 20 && long.hasPrefix(short)
+    }
+
+    /// Letters and digits only, lowercased, with tags and entities removed, so
+    /// that quote style, spacing and punctuation don't stop a match.
+    private static func comparable(_ text: String) -> String {
+        var plain = text.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
+        plain = plain.replacingOccurrences(of: "&[#a-zA-Z0-9]+;", with: " ", options: .regularExpression)
+        return String(plain.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) })
+    }
+}
