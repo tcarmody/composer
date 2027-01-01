@@ -60,6 +60,52 @@ struct RichContentView: NSViewRepresentable {
     }
 }
 
+extension RichContentView {
+    /// The font of the first line of `content` and how far below the top of
+    /// the view its baseline sits. The text view has no baseline of its own
+    /// for SwiftUI to align to, so a bullet beside it needs this to sit on
+    /// the first line.
+    static func firstLine(of content: String, scale: CGFloat) -> (font: NSFont, baseline: CGFloat)? {
+        let attr = RichContentRenderer.render(content).scalingFonts(by: scale)
+        guard attr.length > 0,
+              let font = attr.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+        else { return nil }
+        let storage = NSTextStorage(attributedString: attr)
+        let manager = NSLayoutManager()
+        let container = NSTextContainer(size: NSSize(width: 10_000, height: CGFloat.greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        manager.addTextContainer(container)
+        storage.addLayoutManager(manager)
+        guard manager.numberOfGlyphs > 0 else { return nil }
+        let line = manager.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil)
+        let baseline = line.minY + manager.location(forGlyphAt: 0).y
+        return (font, baseline)
+    }
+}
+
+/// Rich text with a bullet that sits on its first line, in the text's own
+/// font and size.
+struct BulletedRichContent: View {
+    @Environment(\.paneFontScale) private var scale
+    let content: String
+    var hasCurrentDraft: Bool = false
+    var onQuote: ((QuoteKind, String) -> Void)? = nil
+
+    var body: some View {
+        let line = RichContentView.firstLine(of: content, scale: scale)
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+            Text("•")
+                .font(line.map { Font($0.font as CTFont) })
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            RichContentView(content: content, hasCurrentDraft: hasCurrentDraft, onQuote: onQuote)
+                .alignmentGuide(.firstTextBaseline) { dimensions in
+                    line?.baseline ?? dimensions[.top]
+                }
+        }
+    }
+}
+
 private extension NSAttributedString {
     func applying(textColor: NSColor) -> NSAttributedString {
         let mut = NSMutableAttributedString(attributedString: self)

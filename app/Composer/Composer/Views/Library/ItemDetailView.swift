@@ -71,11 +71,8 @@ struct ItemDetailView: View {
                     ) {
                         VStack(alignment: .leading, spacing: Spacing.small) {
                             ForEach(Array(item.keyPoints.enumerated()), id: \.offset) { _, kp in
-                                HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
-                                    Text("•").foregroundStyle(.secondary)
-                                    RichContentView(content: kp, hasCurrentDraft: app.hasCurrentDraft) { kind, text in
-                                        app.quoteAs(kind: kind, selection: text, source: item.quoteSource)
-                                    }
+                                BulletedRichContent(content: kp, hasCurrentDraft: app.hasCurrentDraft) { kind, text in
+                                    app.quoteAs(kind: kind, selection: text, source: item.quoteSource)
                                 }
                             }
                         }
