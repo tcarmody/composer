@@ -52,6 +52,9 @@ enum RichContentRenderer {
     /// typeface instead, as Markdown content already is: headings in the
     /// headline face, everything else in the text face, keeping each run's
     /// size, bold and italic. Code stays monospaced.
+    /// `NSFontManager`'s number for bold (its scale runs 0 to 15; 11 is extra bold).
+    private static let boldWeight = 9
+
     static func applyingTypeface(
         to imported: NSAttributedString,
         typeface: AppTypeface = Typography.currentTypeface
@@ -66,7 +69,16 @@ enum RichContentRenderer {
             let bold = traits.contains(.bold)
             let heading = bold && font.pointSize > Typography.bodySize + 1
             var face = typeface.nsFont(size: font.pointSize, weight: heading ? .semibold : .regular)
-            if bold && !heading {
+            if heading {
+                // A subheading inside an article stops at bold, as in Reader;
+                // the theme's extra bold is for the headline above it.
+                let manager = NSFontManager.shared
+                if manager.weight(of: face) > Self.boldWeight, let family = face.familyName,
+                   let bolder = manager.font(
+                       withFamily: family, traits: .boldFontMask, weight: Self.boldWeight, size: face.pointSize) {
+                    face = bolder
+                }
+            } else if bold {
                 face = NSFontManager.shared.convert(face, toHaveTrait: .boldFontMask)
             }
             if traits.contains(.italic) {
