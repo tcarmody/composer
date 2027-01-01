@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteNote, getNote, patchNote } from '../lib/api'
 import { useReadOnly } from '../lib/readOnly'
+import { curlTypedQuotes } from '../lib/smartQuotes'
 
 interface Props {
   noteId: string | null
@@ -164,6 +165,7 @@ export function NoteEditor({ noteId, onDeleted, focusRequest }: Props) {
         ref={textareaRef}
         value={body}
         onChange={(e) => setBody(e.target.value)}
+        onKeyDown={curlTypedQuotes}
         readOnly={readOnly}
         placeholder="Start writing in markdown…"
         className="flex-1 w-full p-6 text-sm font-mono leading-relaxed bg-transparent resize-none focus:outline-none"

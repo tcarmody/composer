@@ -73,7 +73,12 @@ struct NoteEditorView: View {
                 onLink: { showLinkSheet = true }
             )
             Divider()
-            RichTextEditorHosted(attributed: $model.editorAttributed, commands: commands, theme: app.theme)
+            RichTextEditorHosted(
+                attributed: $model.editorAttributed,
+                commands: commands,
+                theme: app.theme,
+                curlsQuotes: app.smartQuotesAutoConvert
+            )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationSubtitle(model.isDirty ? "Unsaved changes" : "")
@@ -145,6 +150,8 @@ struct RichTextEditorHosted: NSViewRepresentable {
     var menuBuilder: ((NSRange) -> [NSMenuItem])? = nil
     /// A cited quote was dropped or pasted (QuoteAwareTextView).
     var onCitedQuote: ((String) -> Void)? = nil
+    /// Set a straight quotation mark or apostrophe curly as it is typed (Settings > Editor).
+    var curlsQuotes: Bool = false
 
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = ZoomingScrollView.scrollableTextView()
@@ -173,6 +180,7 @@ struct RichTextEditorHosted: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let tv = scroll.documentView as? NSTextView else { return }
         commands.store.textView = tv
+        context.coordinator.parent = self
         (tv as? QuoteAwareTextView)?.onCitedQuote = onCitedQuote
         // Zoom rather than resize fonts: the fonts are part of the draft.
         let scale = context.environment.paneFontScale
@@ -215,6 +223,7 @@ struct RichTextEditorHosted: NSViewRepresentable {
         weak var textView: NSTextView?
         var suppressExternal = false
         var lastTheme: AppTheme?
+        private var insertingCurlyQuote = false
 
         init(parent: RichTextEditorHosted) {
             self.parent = parent
@@ -225,6 +234,35 @@ struct RichTextEditorHosted: NSViewRepresentable {
                   let storage = tv.textStorage else { return }
             suppressExternal = true
             parent.attributed = NSAttributedString(attributedString: storage)
+        }
+
+        /// A straight quotation mark or apostrophe typed into prose goes in curly. Code,
+        /// text an input method is still composing, and undo and redo are left alone.
+        func textView(
+            _ textView: NSTextView,
+            shouldChangeTextIn range: NSRange,
+            replacementString: String?
+        ) -> Bool {
+            guard parent.curlsQuotes, !insertingCurlyQuote,
+                  let typed = replacementString, typed.count == 1, let mark = typed.first,
+                  mark == "\"" || mark == "'",
+                  !textView.hasMarkedText(),
+                  textView.undoManager?.isUndoing != true,
+                  textView.undoManager?.isRedoing != true,
+                  let storage = textView.textStorage,
+                  range.location <= storage.length
+            else { return true }
+            let attributes = textView.typingAttributes
+            if attributes[.inlineCode] != nil { return true }
+            if (attributes[.paragraphKind] as? String) == ParagraphKind.codeBlock.rawValue { return true }
+            let text = storage.string as NSString
+            let lineStart = text.lineRange(for: NSRange(location: range.location, length: 0)).location
+            let before = text.substring(with: NSRange(location: lineStart, length: range.location - lineStart))
+            guard let curly = SmartQuotes.typed(mark, after: before) else { return true }
+            insertingCurlyQuote = true
+            textView.insertText(String(curly), replacementRange: range)
+            insertingCurlyQuote = false
+            return false
         }
 
         func textView(

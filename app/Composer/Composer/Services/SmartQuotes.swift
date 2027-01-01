@@ -51,6 +51,19 @@ enum SmartQuotes {
         return output
     }
 
+    /// The curly mark to set in place of a straight one as it is typed, given the text
+    /// before the cursor. Nothing follows the cursor yet, so the choice rests on what
+    /// comes before: an opening mark after a space, an opening bracket, a dash, another
+    /// opening mark, or at the start; a closing mark or apostrophe otherwise. Returns nil
+    /// for any other character.
+    static func typed(_ mark: Character, after before: String) -> Character? {
+        guard mark == "\"" || mark == "'" else { return nil }
+        let prev = before.last
+        let opening = isOpeningContext(prev: prev) || prev == leftDouble || prev == leftSingle
+        if mark == "\"" { return opening ? leftDouble : rightDouble }
+        return opening ? leftSingle : rightSingle
+    }
+
     /// Replaces straight quotes inside `storage`, preserving attributes by
     /// swapping changed characters one-at-a-time. Returns the number of swaps.
     @discardableResult
