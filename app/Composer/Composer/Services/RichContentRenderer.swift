@@ -48,13 +48,13 @@ enum RichContentRenderer {
         return applyingTypeface(to: imported)
     }
 
+    /// `NSFontManager`'s number for bold (its scale runs 0 to 15; 11 is extra bold).
+    private static let boldWeight = 9
+
     /// Imported HTML comes back in the system face. This sets it in the app's
     /// typeface instead, as Markdown content already is: headings in the
     /// headline face, everything else in the text face, keeping each run's
     /// size, bold and italic. Code stays monospaced.
-    /// `NSFontManager`'s number for bold (its scale runs 0 to 15; 11 is extra bold).
-    private static let boldWeight = 9
-
     static func applyingTypeface(
         to imported: NSAttributedString,
         typeface: AppTypeface = Typography.currentTypeface
